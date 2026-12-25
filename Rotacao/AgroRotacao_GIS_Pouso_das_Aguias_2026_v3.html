@@ -1,0 +1,3115 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AgroRotação GIS — Gestão Visual de Talhões e Rotação de Culturas</title>
+
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            agro: {
+              950: '#052e16',
+              900: '#14532d',
+              800: '#166534',
+              700: '#15803d',
+              600: '#16a34a',
+              50: '#f0fdf4',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Leaflet.js CSS & JS via CDN -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+
+  <!-- Custom Styles for Map Tooltips, Scrollbars & Transitions -->
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      overflow: hidden;
+    }
+
+    /* Rótulos permanentes dos talhões no mapa */
+    .leaflet-tooltip.talhao-label {
+      background: rgba(15, 23, 42, 0.88);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      border-radius: 8px;
+      color: #f8fafc;
+      padding: 4px 8px;
+      font-family: 'Inter', sans-serif;
+      font-size: 11px;
+      line-height: 1.25;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+      white-space: nowrap;
+      pointer-events: none;
+      transition: transform 0.15s ease, opacity 0.15s ease;
+    }
+
+    .leaflet-tooltip.talhao-label::before {
+      display: none;
+    }
+
+    .leaflet-tooltip.talhao-label-selected {
+      background: rgba(20, 83, 45, 0.96);
+      border: 1.5px solid #facc15;
+      box-shadow: 0 0 0 3px rgba(250, 204, 21, 0.3), 0 6px 18px rgba(0, 0, 0, 0.5);
+      z-index: 1000 !important;
+    }
+
+    /* Scrollbar discreta e elegante */
+    .custom-scrollbar::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+
+    /* Controles nativos do Leaflet */
+    .leaflet-control-zoom {
+      border: none !important;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.25) !important;
+      border-radius: 10px !important;
+      overflow: hidden;
+    }
+    .leaflet-control-zoom a {
+      background-color: rgba(255, 255, 255, 0.95) !important;
+      color: #1e293b !important;
+      width: 34px !important;
+      height: 34px !important;
+      line-height: 34px !important;
+      font-weight: 700 !important;
+      border-bottom: 1px solid #e2e8f0 !important;
+    }
+    .leaflet-control-zoom a:hover {
+      background-color: #f0fdf4 !important;
+      color: #14532d !important;
+    }
+    .leaflet-control-attribution {
+      background: rgba(15, 23, 42, 0.72) !important;
+      color: #cbd5e1 !important;
+      font-size: 10px !important;
+      border-top-left-radius: 6px;
+    }
+    .leaflet-control-attribution a {
+      color: #86efac !important;
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 h-screen w-screen flex flex-col select-none sm:select-auto">
+
+  <!-- Input oculto para seleção de arquivo .KML -->
+  <input type="file" id="kmlFileInput" accept=".kml,application/vnd.google-earth.kml+xml,text/xml" class="hidden" />
+
+  <!-- ===================================================================== -->
+  <!-- CABEÇALHO SUPERIOR (IDENTIDADE E AÇÕES DE ARQUIVO)                    -->
+  <!-- ===================================================================== -->
+  <header class="bg-agro-900 text-white border-b border-agro-800 px-3 sm:px-5 py-2 flex items-center justify-between gap-2 z-30 shadow-md shrink-0">
+    <!-- Marca e Nome da Fazenda -->
+    <div class="flex items-center gap-2.5 sm:gap-3 min-w-0">
+      <div class="w-9 h-9 rounded-xl bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center shrink-0 shadow-inner">
+        <svg class="w-5 h-5 text-emerald-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 2L2 7l10 5 10-5-10-5z"/>
+          <path d="M2 17l10 5 10-5"/>
+          <path d="M2 12l10 5 10-5"/>
+        </svg>
+      </div>
+      <div class="min-w-0">
+        <div class="flex items-center gap-2">
+          <h1 class="font-bold text-sm sm:text-base tracking-tight text-white truncate">
+            AgroRotação <span class="text-amber-300 font-extrabold">GIS</span>
+          </h1>
+          <span id="demoBadge" class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-400/20 text-amber-200 border border-amber-300/30">
+            27 Talhões • 161,5 ha
+          </span>
+        </div>
+        <div class="flex items-center gap-1.5 text-xs text-emerald-200/90">
+          <input
+            type="text"
+            id="farmNameInput"
+            value="Fazenda Pouso das Águias — Xambrê (PR)"
+            title="Clique para editar o nome da propriedade"
+            class="bg-transparent hover:bg-white/10 focus:bg-white/15 focus:outline-none rounded px-1 -ml-1 text-xs text-emerald-100 font-medium truncate max-w-[170px] sm:max-w-[290px] transition"
+          />
+          <span id="saveStatusIndicator" class="text-[10px] text-emerald-300/80 hidden md:inline">• Salvo</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Botões de Ação Principal -->
+    <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+      <!-- Importar KML -->
+      <button
+        id="btnImportKml"
+        type="button"
+        class="inline-flex items-center gap-1.5 bg-amber-400 hover:bg-amber-300 active:bg-amber-500 text-slate-950 font-bold text-xs sm:text-sm px-3 py-1.5 sm:py-2 rounded-xl shadow-sm transition cursor-pointer"
+        title="Carregar arquivo .KML exportado do Google Earth ou GPS agrícola"
+      >
+        <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+          <polyline points="17 8 12 3 7 8"/>
+          <line x1="12" y1="3" x2="12" y2="15"/>
+        </svg>
+        <span>Importar meu KML</span>
+      </button>
+
+      <!-- Planejamento Calagem & Adubação -->
+      <button
+        id="btnSoilSummaryModal"
+        type="button"
+        class="inline-flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-500 text-white border border-emerald-400/40 font-bold text-xs px-3 py-1.5 sm:py-2 rounded-xl shadow-sm transition cursor-pointer"
+        title="Ver realizado 2026 vs. programado 2027 (Farmer's Consultoria)"
+      >
+        <svg class="w-4 h-4 text-amber-200 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+        </svg>
+        <span class="hidden sm:inline">Adubação & Calagem</span>
+        <span class="sm:hidden">Insumos</span>
+      </button>
+
+      <!-- Exportar KML Colorido -->
+      <button
+        id="btnExportKml"
+        type="button"
+        class="hidden md:inline-flex items-center gap-1.5 bg-emerald-700/80 hover:bg-emerald-600 text-white border border-emerald-500/40 font-semibold text-xs px-3 py-2 rounded-xl transition cursor-pointer"
+        title="Baixar arquivo .KML colorido do período selecionado para abrir no Google Earth"
+      >
+        <svg class="w-4 h-4 text-emerald-200" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="10"/>
+          <line x1="2" y1="12" x2="22" y2="12"/>
+          <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>
+        </svg>
+        <span>Exportar KML Colorido</span>
+      </button>
+
+      <!-- Exportar CSV -->
+      <button
+        id="btnExportCsv"
+        type="button"
+        class="hidden lg:inline-flex items-center gap-1.5 bg-white/10 hover:bg-white/20 text-white border border-white/15 font-medium text-xs px-3 py-2 rounded-xl transition cursor-pointer"
+        title="Exportar planilha CSV com áreas, culturas e os 3 momentos do ano"
+      >
+        <svg class="w-4 h-4 text-emerald-200" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+          <polyline points="14 2 14 8 20 8"/>
+          <line x1="8" y1="13" x2="16" y2="13"/>
+          <line x1="8" y1="17" x2="16" y2="17"/>
+        </svg>
+        <span>CSV</span>
+      </button>
+
+      <!-- Menu Mais Opções -->
+      <div class="relative">
+        <button
+          id="btnMoreMenu"
+          type="button"
+          class="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white border border-white/15 transition cursor-pointer"
+          title="Mais opções e exportações"
+          aria-label="Mais opções"
+        >
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="1"/>
+            <circle cx="12" cy="5" r="1"/>
+            <circle cx="12" cy="19" r="1"/>
+          </svg>
+        </button>
+
+        <!-- Dropdown de Opções -->
+        <div id="moreMenuDropdown" class="hidden absolute right-0 mt-2 w-60 bg-white rounded-xl shadow-xl border border-slate-200 py-1.5 text-slate-700 z-50">
+          <button id="menuExportKml" type="button" class="w-full text-left px-3.5 py-2 text-xs font-semibold hover:bg-slate-50 flex items-center gap-2 text-agro-900">
+            <span class="w-2 h-2 rounded-full bg-emerald-600"></span>
+            Exportar KML Colorido (Google Earth)
+          </button>
+          <button id="menuExportCsv" type="button" class="w-full text-left px-3.5 py-2 text-xs font-medium hover:bg-slate-50 flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-sky-600"></span>
+            Exportar Relatório CSV (Excel)
+          </button>
+          <div class="my-1 border-t border-slate-100"></div>
+          <button id="menuLoadDemo" type="button" class="w-full text-left px-3.5 py-2 text-xs font-medium hover:bg-amber-50 text-amber-700 flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-amber-500"></span>
+            Recarregar Dados Originais (Pouso das Águias)
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ===================================================================== -->
+  <!-- BARRA DE CONTROLE TEMPORAL (ANO AGRÍCOLA + 3 MOMENTOS + COPIAR)       -->
+  <!-- ===================================================================== -->
+  <section aria-label="Navegação Temporal de Safras" class="bg-slate-900 text-white border-b border-slate-700/80 px-3 sm:px-5 py-2 flex flex-wrap items-center justify-between gap-2 z-20 shrink-0 shadow-sm">
+    <!-- Bloco Esquerdo: Seletor de Ano Agrícola + Badge Contextual -->
+    <div class="flex items-center gap-2 flex-wrap">
+      <div class="flex items-center bg-slate-800 border border-slate-700 rounded-xl p-0.5 shadow-inner">
+        <button
+          id="btnPrevYear"
+          type="button"
+          class="px-2 py-1 rounded-lg hover:bg-slate-700 disabled:opacity-35 disabled:pointer-events-none text-xs font-bold text-slate-200 flex items-center gap-1 transition cursor-pointer"
+          title="Ano agrícola anterior"
+        >
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
+            <polyline points="15 18 9 12 15 6"/>
+          </svg>
+          <span class="hidden sm:inline">Anterior</span>
+        </button>
+
+        <div class="flex items-center gap-1.5 px-2">
+          <svg class="w-3.5 h-3.5 text-amber-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
+            <line x1="16" y1="2" x2="16" y2="6"/>
+            <line x1="8" y1="2" x2="8" y2="6"/>
+            <line x1="3" y1="10" x2="21" y2="10"/>
+          </svg>
+          <select
+            id="yearSelector"
+            aria-label="Selecionar Ano Agrícola"
+            class="bg-transparent text-xs sm:text-sm font-extrabold font-mono text-white focus:outline-none cursor-pointer pr-1"
+          >
+            <!-- Preenchido via JS (2022/2023 até 2030/2031) -->
+          </select>
+        </div>
+
+        <button
+          id="btnNextYear"
+          type="button"
+          class="px-2 py-1 rounded-lg hover:bg-slate-700 disabled:opacity-35 disabled:pointer-events-none text-xs font-bold text-slate-200 flex items-center gap-1 transition cursor-pointer"
+          title="Próximo ano agrícola"
+        >
+          <span class="hidden sm:inline">Próximo</span>
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
+            <polyline points="9 18 15 12 9 6"/>
+          </svg>
+        </button>
+      </div>
+
+      <!-- Badge Contextual (Histórico / Safra Atual / Planejamento Futuro) -->
+      <span id="temporalContextBadge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold border">
+        Safra Atual (2026/2027)
+      </span>
+    </div>
+
+    <!-- Bloco Central: Controle Segmentado dos 3 Momentos do Ano -->
+    <div class="flex items-center bg-slate-800 border border-slate-700 rounded-xl p-1 gap-1 w-full sm:w-auto justify-between sm:justify-start">
+      <button
+        type="button"
+        data-moment="safra"
+        class="moment-btn flex-1 sm:flex-initial px-2.5 sm:px-3.5 py-1 rounded-lg text-xs transition cursor-pointer flex flex-col sm:flex-row items-center sm:gap-1.5"
+      >
+        <span class="font-bold">1. Safra</span>
+        <span class="text-[10px] opacity-80 hidden md:inline">(Verão • Out–Fev)</span>
+      </button>
+
+      <button
+        type="button"
+        data-moment="safrinha"
+        class="moment-btn flex-1 sm:flex-initial px-2.5 sm:px-3.5 py-1 rounded-lg text-xs transition cursor-pointer flex flex-col sm:flex-row items-center sm:gap-1.5"
+      >
+        <span class="font-bold">2. Safrinha</span>
+        <span class="text-[10px] opacity-80 hidden md:inline">(2ª Safra • Fev–Jun)</span>
+      </button>
+
+      <button
+        type="button"
+        data-moment="entressafra"
+        class="moment-btn flex-1 sm:flex-initial px-2.5 sm:px-3.5 py-1 rounded-lg text-xs transition cursor-pointer flex flex-col sm:flex-row items-center sm:gap-1.5"
+      >
+        <span class="font-bold">3. Entressafra</span>
+        <span class="text-[10px] opacity-80 hidden md:inline">(Inverno • Jul–Set)</span>
+      </button>
+    </div>
+
+    <!-- Bloco Direito: Ação Rápida "Copiar período anterior" -->
+    <div class="flex items-center gap-2 ml-auto sm:ml-0">
+      <button
+        id="btnCopyPreviousPeriod"
+        type="button"
+        class="inline-flex items-center gap-1.5 bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-600/80 px-2.5 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer"
+        title="Copiar culturas e configurações de um período anterior para o período atual"
+      >
+        <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
+          <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+        </svg>
+        <span>Copiar período anterior</span>
+      </button>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- ÁREA PRINCIPAL DIVIDIDA: PAINEL LATERAL + MAPA DE SATÉLITE            -->
+  <!-- ===================================================================== -->
+  <main class="flex-1 flex flex-col md:flex-row relative overflow-hidden">
+
+    <!-- Alternador Mobile entre Mapa e Painel de Gestão -->
+    <div class="md:hidden bg-white border-b border-slate-200 px-3 py-1.5 flex items-center justify-between gap-2 z-20 shrink-0">
+      <div class="flex bg-slate-100 p-0.5 rounded-lg w-full">
+        <button id="mobileTabMap" type="button" class="flex-1 py-1.5 text-xs font-bold rounded-md bg-white text-agro-900 shadow-sm transition">
+          Mapa Satélite
+        </button>
+        <button id="mobileTabPanel" type="button" class="flex-1 py-1.5 text-xs font-semibold rounded-md text-slate-600 transition">
+          Talhões & Áreas (<span id="mobilePlotCount">6</span>)
+        </button>
+      </div>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- BARRA LATERAL (DASHBOARD RESUMO OU GESTÃO DO TALHÃO SELECIONADO)    -->
+    <!-- =================================================================== -->
+    <aside
+      id="sidebarContainer"
+      class="hidden md:flex flex-col w-full md:w-[420px] lg:w-[450px] bg-white border-r border-slate-200 h-full z-20 shadow-lg shrink-0 overflow-hidden"
+    >
+      <!-- =============================================================== -->
+      <!-- MODO A: VISÃO GERAL DA PROPRIEDADE (KPIs + ÁREA POR CULTURA)    -->
+      <!-- =============================================================== -->
+      <div id="dashboardView" class="flex flex-col h-full overflow-hidden">
+        <!-- Bloco Superior Rolável / Fixo de KPIs e Área Total por Cultura -->
+        <div class="p-3.5 sm:p-4 bg-gradient-to-b from-slate-50 to-white border-b border-slate-200 shrink-0 overflow-y-auto custom-scrollbar max-h-[58%]">
+          <div class="flex items-center justify-between mb-2.5">
+            <h2 class="text-xs font-bold uppercase tracking-wider text-slate-500">Resumo da Propriedade</h2>
+            <span id="dashboardPeriodPill" class="text-[11px] font-bold bg-agro-50 text-agro-900 border border-emerald-200 px-2 py-0.5 rounded-md font-mono">
+              2026/2027 • Safra
+            </span>
+          </div>
+
+          <!-- Grid de KPIs Principais -->
+          <div class="grid grid-cols-3 gap-2">
+            <div class="bg-white border border-slate-200/90 rounded-xl p-2 shadow-2xs">
+              <p class="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Área Mapeada</p>
+              <p id="kpiTotalArea" class="text-sm sm:text-base font-extrabold text-slate-900 font-mono mt-0.5">0,0 ha</p>
+            </div>
+            <div class="bg-white border border-slate-200/90 rounded-xl p-2 shadow-2xs">
+              <p class="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Talhões</p>
+              <p id="kpiTotalPlots" class="text-sm sm:text-base font-extrabold text-agro-900 font-mono mt-0.5">0</p>
+            </div>
+            <div class="bg-white border border-slate-200/90 rounded-xl p-2 shadow-2xs">
+              <p class="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Alertas Rotação</p>
+              <p id="kpiAlertCount" class="text-sm sm:text-base font-extrabold text-amber-600 font-mono mt-0.5">0</p>
+            </div>
+          </div>
+
+          <!-- ============================================================= -->
+          <!-- PAINEL DEDICADO: ÁREA TOTAL POR CULTURA (TODAS AS 5 CULTURAS) -->
+          <!-- ============================================================= -->
+          <div class="mt-3.5 bg-white border border-slate-200 rounded-xl p-3 shadow-2xs">
+            <div class="flex items-center justify-between mb-2">
+              <div>
+                <h3 class="text-xs font-bold text-slate-800">Área Total por Cultura</h3>
+                <p id="cropAreaPeriodSubtitle" class="text-[10px] text-slate-500">Ano 2026/2027 • Safra (clique para filtrar)</p>
+              </div>
+              <button
+                id="btnClearCropFilter"
+                type="button"
+                class="hidden text-[11px] font-bold text-agro-700 hover:text-agro-900 bg-agro-50 px-2 py-0.5 rounded-md border border-emerald-200 cursor-pointer"
+              >
+                Limpar filtro
+              </button>
+            </div>
+
+            <!-- Barra Visual Proporcional Empilhada -->
+            <div id="cropStackedBar" class="w-full h-3 bg-slate-100 rounded-full overflow-hidden flex gap-0.5 p-0.5 border border-slate-200 mb-2.5">
+              <!-- Segmentos renderizados via JS -->
+            </div>
+
+            <!-- Lista Detalhada com Todas as 5 Culturas -->
+            <div id="cropAreaBreakdownList" class="space-y-1.5">
+              <!-- Linhas geradas via JS para Milho, Sorgo, Milheto, Braquiária e Pousio -->
+            </div>
+
+            <!-- Rodapé Total Geral Mapeado -->
+            <div class="mt-2.5 pt-2 border-t border-slate-200 flex items-center justify-between text-xs">
+              <span class="font-bold text-slate-600">Total Geral Mapeado</span>
+              <span id="cropAreaGrandTotal" class="font-mono font-extrabold text-agro-900 text-sm">0,0 ha</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Barra de Busca dos Talhões -->
+        <div class="px-3.5 py-2 bg-slate-50 border-b border-slate-200 flex items-center gap-2 shrink-0">
+          <div class="relative flex-1">
+            <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="11" cy="11" r="8"/>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+            </svg>
+            <input
+              type="text"
+              id="searchPlotInput"
+              placeholder="Buscar talhão, cultura ou estágio..."
+              class="w-full pl-9 pr-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-agro-600/30 focus:border-agro-700"
+            />
+          </div>
+          <span class="text-[11px] text-slate-500 font-medium whitespace-nowrap">Toque p/ editar</span>
+        </div>
+
+        <!-- Lista Rolável de Talhões -->
+        <div id="plotsListContainer" class="flex-1 overflow-y-auto custom-scrollbar p-3 space-y-2 bg-slate-50/50">
+          <!-- Cards de talhões renderizados via JS -->
+        </div>
+      </div>
+
+      <!-- =============================================================== -->
+      <!-- MODO B: PAINEL DE GESTÃO DO TALHÃO SELECIONADO                  -->
+      <!-- =============================================================== -->
+      <div id="plotDetailView" class="hidden flex-col h-full overflow-hidden bg-white">
+        <!-- Barra Superior do Detalhe do Talhão -->
+        <div class="px-4 py-2.5 bg-agro-950 text-white flex items-center justify-between gap-2 shrink-0">
+          <button
+            id="btnBackToDashboard"
+            type="button"
+            class="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-200 hover:text-white bg-white/10 hover:bg-white/15 px-2.5 py-1.5 rounded-lg transition cursor-pointer"
+          >
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <polyline points="15 18 9 12 15 6"/>
+            </svg>
+            <span>Todos os Talhões</span>
+          </button>
+
+          <!-- Navegação Anterior / Próximo Talhão -->
+          <div class="flex items-center gap-1">
+            <button id="btnPrevPlot" type="button" class="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white transition cursor-pointer" title="Talhão anterior">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="15 18 9 12 15 6"/>
+              </svg>
+            </button>
+            <span id="plotIndexIndicator" class="text-[11px] font-mono text-emerald-200 px-1.5">1 / 6</span>
+            <button id="btnNextPlot" type="button" class="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white transition cursor-pointer" title="Próximo talhão">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="9 18 15 12 9 6"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- Conteúdo Rolável de Edição & Histórico -->
+        <div class="flex-1 overflow-y-auto custom-scrollbar p-4 space-y-4">
+          <!-- Identificação e Área Calculada -->
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-3">
+            <div class="flex items-start justify-between gap-2">
+              <div class="flex-1">
+                <label for="editPlotName" class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+                  Nome / Identificação do Talhão
+                </label>
+                <input
+                  type="text"
+                  id="editPlotName"
+                  class="w-full text-sm font-bold text-slate-900 bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-agro-600/30 focus:border-agro-700"
+                />
+              </div>
+              <div class="text-right shrink-0">
+                <span class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Área Geodésica</span>
+                <span id="editPlotAreaBadge" class="inline-block font-mono font-extrabold text-sm bg-agro-900 text-amber-300 px-2.5 py-1.5 rounded-lg shadow-xs">
+                  0,0 ha
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <!-- QUADRO DOS 3 MOMENTOS DO ANO (SAFRA | SAFRINHA | ENTRESSAFRA) -->
+          <div class="bg-slate-900 text-white rounded-xl p-3 shadow-sm">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-[10px] font-bold uppercase tracking-wider text-slate-300">
+                Ciclo do Ano <span id="plot3MomentsYearLabel" class="text-amber-300 font-mono">2026/2027</span>
+              </span>
+              <span class="text-[10px] text-slate-400">Clique para alternar época</span>
+            </div>
+            <div id="plot3MomentsGrid" class="grid grid-cols-3 gap-1.5">
+              <!-- 3 cartões renderizados via JS -->
+            </div>
+          </div>
+
+          <!-- RECOMENDAÇÃO DE SOLO & ADUBAÇÃO (REALIZADO 2026 VS. PROGRAMADO 2027) -->
+          <div id="soilRecommendationBox" class="bg-amber-50/70 border border-amber-300/90 rounded-xl p-3 space-y-2.5">
+          </div>
+
+          <!-- ALERTA AGRONÔMICO INTELIGENTE -->
+          <div id="agronomicAlertBox" class="rounded-xl p-3 border text-xs leading-relaxed transition-all">
+            <!-- Preenchido dinamicamente conforme histórico cronológico -->
+          </div>
+
+          <!-- Formulário da Época Ativa -->
+          <div class="space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 id="editPeriodFormTitle" class="text-xs font-bold uppercase tracking-wider text-slate-700">
+                Registro: 2026/2027 • Safra
+              </h3>
+              <button
+                id="btnZoomToPlot"
+                type="button"
+                class="text-[11px] font-semibold text-agro-700 hover:text-agro-900 flex items-center gap-1 cursor-pointer"
+              >
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><line x1="11" y1="8" x2="11" y2="14"/><line x1="8" y1="11" x2="14" y2="11"/>
+                </svg>
+                Centralizar no mapa
+              </button>
+            </div>
+
+            <!-- Seletor Visual das 5 Culturas -->
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1.5">Cultura / Manejo no Período</label>
+              <div id="cropSelectorGrid" class="grid grid-cols-2 gap-1.5">
+                <!-- Botões das 5 culturas gerados via JS -->
+              </div>
+            </div>
+
+            <!-- Estágio/Status e Produtividade/Resultado -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div>
+                <label for="editPlotStage" class="block text-xs font-semibold text-slate-700 mb-1">Estágio / Status</label>
+                <select
+                  id="editPlotStage"
+                  class="w-full text-xs bg-white border border-slate-300 rounded-lg px-2.5 py-2 focus:outline-none focus:ring-2 focus:ring-agro-600/30 focus:border-agro-700"
+                >
+                  <option value="Planejado">Planejado</option>
+                  <option value="Plantado">Plantado</option>
+                  <option value="Desenvolvimento Vegetativo">Desenvolvimento Vegetativo</option>
+                  <option value="Florescimento/Enchimento">Florescimento / Enchimento</option>
+                  <option value="Ponto de Colheita">Ponto de Colheita</option>
+                  <option value="Colhido">Colhido</option>
+                  <option value="Pastejo/Cobertura">Pastejo / Cobertura</option>
+                  <option value="Pousio/Manejo">Pousio / Manejo de Solo</option>
+                </select>
+              </div>
+              <div>
+                <label for="editPlotYield" class="block text-xs font-semibold text-slate-700 mb-1">Produtividade / Resultado</label>
+                <input
+                  type="text"
+                  id="editPlotYield"
+                  placeholder="Ex: 58 t/ha MV ou 115 sc/ha"
+                  class="w-full text-xs bg-white border border-slate-300 rounded-lg px-2.5 py-2 focus:outline-none focus:ring-2 focus:ring-agro-600/30 focus:border-agro-700"
+                />
+              </div>
+            </div>
+
+            <!-- Datas de Plantio e Previsão/Data de Colheita -->
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label for="editPlotPlantDate" class="block text-xs font-semibold text-slate-700 mb-1">Data de Plantio</label>
+                <input
+                  type="date"
+                  id="editPlotPlantDate"
+                  class="w-full text-xs bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-agro-600/30 focus:border-agro-700"
+                />
+              </div>
+              <div>
+                <label for="editPlotHarvestDate" class="block text-xs font-semibold text-slate-700 mb-1">Previsão / Colheita</label>
+                <input
+                  type="date"
+                  id="editPlotHarvestDate"
+                  class="w-full text-xs bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-agro-600/30 focus:border-agro-700"
+                />
+              </div>
+            </div>
+
+            <!-- Observações Agronômicas -->
+            <div>
+              <label for="editPlotNotes" class="block text-xs font-semibold text-slate-700 mb-1">Observações Agronômicas / Manejo</label>
+              <textarea
+                id="editPlotNotes"
+                rows="2"
+                placeholder="Ex: Híbrido utilizado, corte para silagem, formação de palhada, pastejo rotacionado..."
+                class="w-full text-xs bg-white border border-slate-300 rounded-lg px-2.5 py-2 focus:outline-none focus:ring-2 focus:ring-agro-600/30 focus:border-agro-700 resize-none"
+              ></textarea>
+            </div>
+          </div>
+
+          <!-- LINHA DO TEMPO CRONOLÓGICA COMPLETA (PASSADO, PRESENTE E FUTURO) -->
+          <div class="pt-3 border-t border-slate-200">
+            <div class="flex items-center justify-between mb-2.5">
+              <div>
+                <h3 class="text-xs font-bold uppercase tracking-wider text-slate-700">Linha do Tempo Cronológica</h3>
+                <p class="text-[11px] text-slate-500">Histórico e planejamento futuro deste talhão (clique para navegar)</p>
+              </div>
+            </div>
+
+            <!-- Lista Cronológica Completa -->
+            <div id="rotationTimelineList" class="space-y-2 relative pl-4 border-l-2 border-slate-200 ml-2">
+              <!-- Itens da linha do tempo renderizados via JS -->
+            </div>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- =================================================================== -->
+    <!-- ÁREA DO MAPA INTERATIVO (LEAFLET.JS)                                -->
+    <!-- =================================================================== -->
+    <section id="mapWrapper" class="flex-1 relative h-full w-full bg-slate-900">
+      <div id="map" class="w-full h-full z-10"></div>
+
+      <!-- Indicador Flutuante Superior Esquerdo do Período Ativo no Mapa -->
+      <div class="hidden sm:flex items-center gap-2 absolute top-3 left-14 z-20 bg-slate-900/88 backdrop-blur-md text-white border border-white/15 px-3 py-1.5 rounded-xl shadow-lg pointer-events-none">
+        <span id="mapFloatingPeriodDot" class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+        <span id="mapFloatingPeriodText" class="text-xs font-bold font-mono">2026/2027 • Safra</span>
+      </div>
+
+      <!-- Controles Flutuantes Superiores Direitos do Mapa -->
+      <div class="absolute top-3 right-3 z-20 flex flex-col sm:flex-row items-end sm:items-center gap-2">
+        <!-- Seletor de Camada Base -->
+        <div class="bg-white/95 backdrop-blur-md rounded-xl shadow-lg border border-slate-200/80 p-1 flex items-center text-xs font-semibold">
+          <button
+            type="button"
+            data-basemap="satellite"
+            class="basemap-btn px-2.5 py-1.5 rounded-lg bg-agro-900 text-white transition cursor-pointer"
+          >
+            Satélite
+          </button>
+          <button
+            type="button"
+            data-basemap="hybrid"
+            class="basemap-btn px-2.5 py-1.5 rounded-lg text-slate-700 hover:bg-slate-100 transition cursor-pointer"
+          >
+            Híbrido
+          </button>
+          <button
+            type="button"
+            data-basemap="streets"
+            class="basemap-btn px-2.5 py-1.5 rounded-lg text-slate-700 hover:bg-slate-100 transition cursor-pointer"
+          >
+            Mapa
+          </button>
+        </div>
+
+        <!-- Botões de Ação Rápida do Mapa -->
+        <div class="flex items-center gap-1.5">
+          <!-- Alternar Rótulos Permanentes -->
+          <button
+            id="btnToggleLabels"
+            type="button"
+            class="bg-white/95 hover:bg-white backdrop-blur-md text-slate-800 border border-slate-200/80 rounded-xl px-3 py-2 text-xs font-bold shadow-lg flex items-center gap-1.5 transition cursor-pointer"
+            title="Mostrar ou ocultar etiquetas permanentes sobre os talhões"
+          >
+            <span id="labelToggleDot" class="w-2 h-2 rounded-full bg-emerald-500"></span>
+            <span>Rótulos</span>
+          </button>
+
+          <!-- Enquadrar Área da Fazenda -->
+          <button
+            id="btnFitBounds"
+            type="button"
+            class="bg-white/95 hover:bg-white backdrop-blur-md text-slate-800 border border-slate-200/80 rounded-xl px-3 py-2 text-xs font-bold shadow-lg flex items-center gap-1.5 transition cursor-pointer"
+            title="Centralizar e ajustar zoom para visualizar toda a fazenda"
+          >
+            <svg class="w-4 h-4 text-agro-800" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>
+            </svg>
+            <span class="hidden sm:inline">Enquadrar Área</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Pílula Flutuante de Filtro Ativo no Mapa -->
+      <div
+        id="activeMapFilterBanner"
+        class="hidden absolute bottom-7 left-1/2 -translate-x-1/2 z-20 bg-slate-900/90 backdrop-blur-md text-white border border-white/20 px-4 py-2 rounded-full shadow-xl flex items-center gap-3 text-xs"
+      >
+        <span id="activeMapFilterText" class="font-semibold">Filtrando cultura</span>
+        <button id="btnBannerClearFilter" type="button" class="text-amber-300 hover:text-amber-200 font-bold underline cursor-pointer">
+          Mostrar todas
+        </button>
+      </div>
+
+      <!-- Legenda Compacta Flutuante (Canto Inferior Direito em Telas Maiores) -->
+      <div class="hidden lg:block absolute bottom-7 right-3 z-20 bg-slate-900/85 backdrop-blur-md border border-white/15 rounded-xl p-2.5 text-white shadow-xl max-w-[230px]">
+        <p class="text-[10px] font-bold uppercase tracking-wider text-slate-300 mb-1.5">Legenda de Culturas</p>
+        <div id="floatingMapLegend" class="space-y-1 text-[11px]">
+          <!-- Preenchido via JS -->
+        </div>
+      </div>
+
+      <!-- Overlay de Arrastar e Soltar Arquivo .KML -->
+      <div
+        id="kmlDropOverlay"
+        class="hidden absolute inset-0 z-40 bg-agro-950/85 backdrop-blur-sm border-4 border-dashed border-amber-400 m-3 rounded-2xl flex flex-col items-center justify-center text-white pointer-events-none"
+      >
+        <div class="w-16 h-16 rounded-2xl bg-amber-400/20 border border-amber-300 flex items-center justify-center mb-3">
+          <svg class="w-8 h-8 text-amber-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+            <polyline points="17 8 12 3 7 8"/>
+            <line x1="12" y1="3" x2="12" y2="15"/>
+          </svg>
+        </div>
+        <p class="text-lg font-extrabold text-amber-300">Solte seu arquivo .KML aqui</p>
+        <p class="text-xs text-emerald-100 mt-1">Os talhões e áreas em hectares serão calculados automaticamente</p>
+      </div>
+    </section>
+  </main>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL DE CONFIRMAÇÃO / OPÇÕES (SEM ALERT/CONFIRM)                     -->
+  <!-- ===================================================================== -->
+  <div id="customModalBackdrop" class="hidden fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full shadow-2xl border border-slate-200 overflow-hidden">
+      <div class="p-5">
+        <div class="flex items-center gap-3 mb-3">
+          <div class="w-10 h-10 rounded-xl bg-agro-50 text-agro-800 flex items-center justify-center shrink-0">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="10"/>
+              <line x1="12" y1="8" x2="12" y2="12"/>
+              <line x1="12" y1="16" x2="12.01" y2="16"/>
+            </svg>
+          </div>
+          <div>
+            <h3 id="modalTitle" class="text-base font-bold text-slate-900">Título do Modal</h3>
+            <p id="modalSubtitle" class="text-xs text-slate-500">Subtítulo informativo</p>
+          </div>
+        </div>
+        <p id="modalBody" class="text-xs text-slate-600 leading-relaxed bg-slate-50 p-3 rounded-xl border border-slate-200/80">
+          Mensagem detalhada aqui.
+        </p>
+      </div>
+      <div id="modalActions" class="px-5 py-3 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-end gap-2">
+        <!-- Botões dinâmicos -->
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- NOTIFICAÇÃO TOAST FLUTUANTE                                           -->
+  <!-- ===================================================================== -->
+  <div id="toastContainer" class="fixed bottom-4 left-4 z-50 flex flex-col gap-2 pointer-events-none max-w-sm"></div>
+
+  <!-- ===================================================================== -->
+  <!-- LÓGICA DA APLICAÇÃO (JAVASCRIPT MODULAR E DOCUMENTADO)                -->
+  <!-- ===================================================================== -->
+  <script>
+    /**
+     * =========================================================================
+     * 1. CATÁLOGO DE CULTURAS (APENAS AS 5 OPÇÕES DEFINIDAS) E PERÍODOS
+     * =========================================================================
+     */
+    const CROPS_CATALOG = {
+      milho: {
+        id: 'milho',
+        name: 'Milho (Silagem / Grãos)',
+        shortName: 'Milho',
+        color: '#eab308',      // Amarelo Ouro
+        fillOpacity: 0.48,
+        family: 'Poaceae',
+        familyLabel: 'Gramínea (Poaceae)'
+      },
+      sorgo: {
+        id: 'sorgo',
+        name: 'Sorgo (Silagem / Grãos)',
+        shortName: 'Sorgo',
+        color: '#ea580c',      // Laranja
+        fillOpacity: 0.48,
+        family: 'Poaceae',
+        familyLabel: 'Gramínea (Poaceae)'
+      },
+      milheto: {
+        id: 'milheto',
+        name: 'Milheto (Cobertura / Pastejo)',
+        shortName: 'Milheto',
+        color: '#84cc16',      // Verde Lima
+        fillOpacity: 0.48,
+        family: 'Poaceae',
+        familyLabel: 'Gramínea (Poaceae)'
+      },
+      braquiaria: {
+        id: 'braquiaria',
+        name: 'Braquiária / Pastagem',
+        shortName: 'Braquiária',
+        color: '#0d9488',      // Verde-Água
+        fillOpacity: 0.48,
+        family: 'Poaceae',
+        familyLabel: 'Gramínea Perene (Poaceae)'
+      },
+      aveia: {
+        id: 'aveia',
+        name: 'Aveia Preta / Branca (Cobertura)',
+        shortName: 'Aveia (Cobertura)',
+        color: '#16a34a',      // Verde Esmeralda
+        fillOpacity: 0.48,
+        family: 'Poaceae',
+        familyLabel: 'Cobertura de Inverno (Poaceae)'
+      },
+      crotalaria: {
+        id: 'crotalaria',
+        name: 'Crotalária / Leguminosa (Cobertura)',
+        shortName: 'Crotalária (FBN)',
+        color: '#9333ea',      // Roxo / Violeta (Fixadora de N)
+        fillOpacity: 0.48,
+        family: 'Fabaceae',
+        familyLabel: 'Leguminosa Fixadora de N (Fabaceae)'
+      },
+      nabo: {
+        id: 'nabo',
+        name: 'Nabo Forrageiro (Descompactação)',
+        shortName: 'Nabo Forrageiro',
+        color: '#db2777',      // Magenta / Rosa Escuro
+        fillOpacity: 0.48,
+        family: 'Brassicaceae',
+        familyLabel: 'Brássica Descompactadora'
+      },
+      cobertura: {
+        id: 'cobertura',
+        name: 'Mix / Culturas de Cobertura',
+        shortName: 'Mix Cobertura',
+        color: '#0284c7',      // Azul Céu
+        fillOpacity: 0.48,
+        family: 'CoverMix',
+        familyLabel: 'Coquetel / Cobertura de Solo'
+      },
+      pousio: {
+        id: 'pousio',
+        name: 'Pousio / A Definir',
+        shortName: 'Pousio / A Definir',
+        color: '#78716c',      // Cinza/Marrom Pedra
+        fillOpacity: 0.42,
+        family: 'None',
+        familyLabel: 'Descanso / Manejo Mecânico'
+      }
+    };
+
+    const AGRICULTURAL_YEARS = [
+      '2022/2023',
+      '2023/2024',
+      '2024/2025',
+      '2025/2026',
+      '2026/2027',
+      '2027/2028',
+      '2028/2029',
+      '2029/2030',
+      '2030/2031'
+    ];
+
+    const CURRENT_YEAR_REF = '2026/2027';
+
+    const MOMENTS_CATALOG = [
+      { id: 'safra', label: 'Safra', fullLabel: 'Safra (Verão)', windowText: '1º Momento • Out–Fev' },
+      { id: 'safrinha', label: 'Safrinha', fullLabel: 'Safrinha (2ª Safra)', windowText: '2º Momento • Fev–Jun' },
+      { id: 'entressafra', label: 'Entressafra', fullLabel: 'Entressafra (Inverno)', windowText: '3º Momento • Jul–Set' }
+    ];
+
+    const STORAGE_KEY_V2 = 'agrorotacao_gis_pouso_aguias_v5';
+    const STORAGE_KEY_V1 = 'agrorotacao_gis_state_v1';
+
+    /**
+     * =========================================================================
+     * 2. HELPERS DE CHAVE TEMPORAL E ACESSO AOS REGISTROS DE CADA TALHÃO
+     * =========================================================================
+     */
+    function makePeriodKey(year, moment) {
+      return `${year}|${moment}`;
+    }
+
+    function parsePeriodKey(key) {
+      const [year, moment] = key.split('|');
+      return { year, moment };
+    }
+
+    function getMomentInfo(momentId) {
+      return MOMENTS_CATALOG.find(m => m.id === momentId) || MOMENTS_CATALOG[0];
+    }
+
+    function getSlotLinearIndex(year, moment) {
+      const yIdx = AGRICULTURAL_YEARS.indexOf(year);
+      const mIdx = MOMENTS_CATALOG.findIndex(m => m.id === moment);
+      if (yIdx === -1 || mIdx === -1) return -1;
+      return yIdx * 3 + mIdx;
+    }
+
+    function getSlotFromLinearIndex(linearIdx) {
+      if (linearIdx < 0 || linearIdx >= AGRICULTURAL_YEARS.length * 3) return null;
+      const yIdx = Math.floor(linearIdx / 3);
+      const mIdx = linearIdx % 3;
+      return {
+        year: AGRICULTURAL_YEARS[yIdx],
+        moment: MOMENTS_CATALOG[mIdx].id
+      };
+    }
+
+    /**
+     * Retorna os dados de um talhão para um (Ano, Momento) específico.
+     * Caso não haja registro explícito salvo, retorna um estado padrão limpo (Pousio / A Definir).
+     */
+    function getPlotPeriodRecord(plot, year = appState.selectedYear, moment = appState.selectedMoment) {
+      const key = makePeriodKey(year, moment);
+      if (plot.records && plot.records[key]) {
+        const rec = plot.records[key];
+        return {
+          ...rec,
+          crop: CROPS_CATALOG[rec.crop] ? rec.crop : 'pousio',
+          isExplicit: true
+        };
+      }
+
+      const isPast = AGRICULTURAL_YEARS.indexOf(year) < AGRICULTURAL_YEARS.indexOf(CURRENT_YEAR_REF);
+      return {
+        crop: 'pousio',
+        stage: isPast ? 'Pousio/Manejo' : 'Planejado',
+        plantDate: '',
+        harvestDate: '',
+        yieldResult: '',
+        notes: '',
+        isExplicit: false
+      };
+    }
+
+    /**
+     * Garante que o registro exista em plot.records antes de mutar qualquer campo
+     */
+    function ensureMutablePeriodRecord(plot, year = appState.selectedYear, moment = appState.selectedMoment) {
+      if (!plot.records) plot.records = {};
+      const key = makePeriodKey(year, moment);
+      if (!plot.records[key]) {
+        const fallback = getPlotPeriodRecord(plot, year, moment);
+        plot.records[key] = {
+          crop: fallback.crop,
+          stage: fallback.stage,
+          plantDate: fallback.plantDate,
+          harvestDate: fallback.harvestDate,
+          yieldResult: fallback.yieldResult,
+          notes: fallback.notes
+        };
+      }
+      return plot.records[key];
+    }
+
+    /**
+     * =========================================================================
+     * 3. FAZENDA DEMONSTRAÇÃO MULTI-PERÍODO (2025/2026, 2026/2027 E 2027/2028)
+     * Utiliza exclusivamente: Milho, Sorgo, Milheto, Braquiária e Pousio
+     * =========================================================================
+     */
+    function createDemoFarmData() {
+      const realPlots = [{"id": "plot-pouso-01", "name": "Nico", "coordinates": [[-23.74127025143544, -53.61646015450288], [-23.74058788481666, -53.61582890734391], [-23.73826465039686, -53.61921570490039], [-23.73899357299524, -53.61985493169609]], "areaHa": 4.37, "records": {"2026/2027|safra": {"crop": "braquiaria", "stage": "Planejado", "plantDate": "", "harvestDate": "", "yieldResult": "", "notes": ""}, "2026/2027|safrinha": {"crop": "braquiaria", "stage": "Planejado", "plantDate": "", "harvestDate": "", "yieldResult": "", "notes": ""}}, "soilRec": {"hasRecommendation": false, "matchStatus": "sem_ficha", "ficha": "Sem ficha específica nas 6 folhas enviadas", "calcario_tha": 0, "calcario_real_t": 0, "calcario_nota": "Sem recomendação específica cadastrada", "gesso_tha": 0, "gesso_nota": "Sem recomendação específica cadastrada", "npk_15_15_15_kgha": 0, "kcl_kgha": 0, "ureia_kgha": 0, "boro_lha": 0, "obs_tecnica": ""}, "soilStatus": {"calcarioAplicado": false, "boroAplicado": false, "baseAplicada": false, "coberturaAplicada": false, "gessoAplicado": false}}, {"id": "plot-pouso-02", "name": "Cafezinho esquina", "coordinates": [[-23.73675414654331, -53.62096290581188], [-23.73814805261954, -53.61916933061833], [-23.73743346620203, -53.61857038291006], [-23.73605115963491, -53.62041462385945]], "areaHa": 2.37, "records": {"2026/2027|safra": {"crop": "braquiaria", "stage": "Planejado", "plantDate": "", "harvestDate": "", "yieldResult": "", "notes": ""}, "2026/2027|safrinha": {"crop": "braquiaria", "stage": "Planejado", "plantDate": "", "harvestDate": "", "yieldResult": "", "notes": ""}}, "soilRec": {"hasRecommendation": false, "matchStatus": "sem_ficha", "ficha": "Sem ficha específica nas 6 folhas enviadas", "calcario_tha": 0, "calcario_real_t": 0, "calcario_nota": "Sem recomendação específica cadastrada", "gesso_tha": 0, "gesso_nota": "Sem recomendação específica cadastrada", "npk_15_15_15_kgha": 0, "kcl_kgha": 0, "ureia_kgha": 0, "boro_lha": 0, "obs_tecnica": ""}, "soilStatus": {"calcarioAplicado": false, "boroAplicado": false, "baseAplicada": false, "coberturaAplicada": false, "gessoAplicado": false}}, {"id": "plot-pouso-03", "name": "Seu Henrique", "coordinates": [[-23.73534554910318, -53.61982414578585], [-23.73672091444501, -53.61795339689093], [-23.73530173746432, -53.61675623450033], [-23.73459544387116, -53.61612114073803], [-23.73318791223955, -53.61798399749095]], "areaHa": 7.4, "records": {"2026/2027|safra": {"crop": "braquiaria", "stage": "Planejado", "plantDate": "", "harvestDate": "", "yieldResult": "", "notes": ""}, "2026/2027|safrinha": {"crop": "braquiaria", "stage": "Planejado", "plantDate": "", "harvestDate": "", "yieldResult": "", "notes": ""}}, "soilRec": {"hasRecommendation": false, "matchStatus": "sem_ficha", "ficha": "Sem ficha específica nas 6 folhas enviadas", "calcario_tha": 0, "calcario_real_t": 0, "calcario_nota": "Sem recomendação específica cadastrada", "gesso_tha": 0, "gesso_nota": "Sem recomendação específica cadastrada", "npk_15_15_15_kgha": 0, "kcl_kgha": 0, "ureia_kgha": 0, "boro_lha": 0, "obs_tecnica": ""}, "soilStatus": {"calcarioAplicado": false, "boroAplicado": false, "baseAplicada": false, "coberturaAplicada": false, "gessoAplicado": false}}, {"id": "plot-pouso-04", "name": "0.90", "coordinates": [[-23.73572897591759, -53.61710670415696], [-23.73715184893526, -53.61493996712749], [-23.73657711603283, -53.6145066029708], [-23.73509895616377, -53.61658249699475]], "areaHa": 2.24, "records": {"2026/2027|safra": {"crop": "braquiaria", "stage": "Planejado", "plantDate": "", "harvestDate": "", "yieldResult": "", "notes": ""}, "2026/2027|safrinha": {"crop": "braquiaria", "stage": "Planejado", "plantDate": "", "harvestDate": "", "yieldResult": "", "notes": ""}}, "soilRec": {"hasRecommendation": false, "matchStatus": "sem_ficha", "ficha": "Sem ficha específica nas 6 folhas enviadas", "calcario_tha": 0, "calcario_real_t": 0, "calcario_nota": "Sem recomendação específica cadastrada", "gesso_tha": 0, "gesso_nota": "Sem recomendação específica cadastrada", "npk_15_15_15_kgha": 0, "kcl_kgha": 0, "ureia_kgha": 0, "boro_lha": 0, "obs_tecnica": ""}, "soilStatus": {"calcarioAplicado": false, "boroAplicado": false, "baseAplicada": false, "coberturaAplicada": false, "gessoAplicado": false}}, {"id": "plot-pouso-05", "name": "Seu Sebastião", "coordinates": [[-23.73373748430278, -53.61852263435348], [-23.73271036803483, -53.61764360138764], [-23.73065563718088, -53.62045617795399], [-23.73171668055328, -53.62141794113096]], "areaHa": 5.51, "records": {"2026/2027|safra": {"crop": "milho", "stage": "Planejado", "plantDate": "", "harvestDate": "", "yieldResult": "", "notes": ""}, "2026/2027|safrinha": {"crop": "milheto", "stage": "Planejado", "plantDate": "", "harvestDate": "", "yieldResult": "", "notes": ""}, "2026/2027|entressafra": {"crop": "braquiaria", "stage": "Planejado", "plantDate": "", "harvestDate": "", "yieldResult": "", "notes": ""}, "2025/2026|entressafra": {"crop": "braquiaria", "stage": "Pastejo/Cobertura", "plantDate": "", "harvestDate": "", "yieldResult": "", "notes": "Cobertura anterior registrada (base rotação 2025/2026)."}}, "soilRec": {"hasRecommendation": true, "matchStatus": "confirmado", "ficha": "Seu Sebastião — T1 (Escarificador)", "calcario_tha": 2.0, "calcario_real_t": 11.0, "calcario_nota": "2,0 t/ha dolomítico (11,0 t aplicadas em 2026)", "gesso_tha": 2.0, "gesso_nota": "2,0 t/ha programado para 2027 (+1 ano)", "npk_15_15_15_kgha": 280, "kcl_kgha": 80, "ureia_kgha": 100, "boro_lha": 1.3, "obs_tecnica": "Operação: Escarificador. P com nível médio; K baixo; Ureia em V2–V4."}, "soilStatus": {"calcarioAplicado": true, "boroAplicado": true, "baseAplicada": true, "coberturaAplicada": true, "gessoAplicado": false}}, {"id": "plot-pouso-06", "name": "Entrada Zi", "coordinates": [[-23.73381466164521, -53.61862843853235], [-23.73108776173825, -53.62230464062702], [-23.7317611221015, -53.62283825956289], [-23.73209563954169, -53.62248675269532], [-23.73254838968266, -53.62287804163485], [-23.73527105986486, -53.61985345398945]], "areaHa": 8.38, "records": {"2026/2027|safra": {"crop": "milho", "stage": "Planejado", "plantDate": "", "harvestDate": "", "yieldResult": "", "notes": ""}, "2026/2027|safrinha": {"crop": "milheto", "stage": "Planejado", "plantDate": "", "harvestDate": "", "yieldResult": "", "notes": ""}, "2026/2027|entressafra": {"crop": "braquiaria", "stage": "Planejado", "plantDate": "", "harvestDate": "", "yieldResult": "", "notes": ""}, "2025/2026|entressafra": {"crop": "milheto", "stage": "Pastejo/Cobertura", "plantDate": "", "harvestDate": "", "yieldResult": "", "notes": "Cobertura anterior registrada (base rotação 2025/2026)."}}, "soilRec": {"hasRecommendation": true, "matchStatus": "confirmado", "ficha": "Entrada D / Entrada Zi — T1 (8,38 ha)", "calcario_tha": 1.0, "calcario_real_t": 9.0, "calcario_nota": "1,0 t/ha dolomítico (9,0 t aplicadas em 2026)", "gesso_tha": 2.0, "gesso_nota": "2,0 t/ha programado para 2027 (+1 ano)", "npk_15_15_15_kgha": 280, "kcl_kgha": 80, "ureia_kgha": 100, "boro_lha": 1.3, "obs_tecnica": "P com nível baixo; K baixo na camada 0-10 cm; Ureia em V2–V4."}, "soilStatus": {"calcarioAplicado": true, "boroAplicado": true, "baseAplicada": true, "coberturaAplicada": true, "gessoAplicado": false}}, {"id": "plot-pouso-07", "name": "Piu", "coordinates": [[-23.73780833659648, -53.62204690996905], [-23.73578693426404, -53.62480899734906], [-23.73625028172363, -53.62521809142323], [-23.73827375505933, -53.62245665189953]], "areaHa": 2.39, "records": {"2026/2027|safra": {"crop": "braquiaria", "stage": "Planejado", "plantDate": "", "harvestDate": "", "yieldResult": "", "notes": ""}, "2026/2027|safrinha": {"crop": "braquiaria", "stage": "Planejado", "plantDate": "", "harvestDate": "", "yieldResult": "", "notes": ""}}, "soilRec": {"hasRecommendation": true, "matchStatus": "confirmado", "ficha": "Entrada de Baixo (Piu) — T1 (Parte 1: 2,39 ha)", "calcario_tha": 2.0, "calcario_real_t": 4.8, "calcario_nota": "2,0 t/ha dolomítico (22,5 t no conjunto Piu + Entrada de baxo em 2026)", "gesso_tha": 1.5, "gesso_nota": "1,5 t/ha programado para 2027 (+1 ano)", "npk_15_15_15_kgha": 280, "kcl_kgha": 80, "ureia_kgha": 100, "boro_lha": 1.3, "obs_tecnica": "Anotado: Plantio Milho. P com nível alto; K baixo; Ureia em V2–V4."}, "soilStatus": {"calcarioAplicado": true, "boroAplicado": true, "baseAplicada": true, "coberturaAplicada": true, "gessoAplicado": false}}, {"id": "plot-pouso-08", "name": "Entrada de baxo", "coordinates": [[-23.73775628182369, -53.62205748062295], [-23.7353553814887, -53.61992973447781], [-23.73425481397773, -53.62115738390215], [-23.73468614478024, -53.62225115285206], [-23.73616531874256, -53.62426559518441]], "areaHa": 8.62, "records": {"2026/2027|safra": {"crop": "braquiaria", "stage": "Planejado", "plantDate": "", "harvestDate": "", "yieldResult": "", "notes": ""}, "2026/2027|safrinha": {"crop": "braquiaria", "stage": "Planejado", "plantDate": "", "harvestDate": "", "yieldResult": "", "notes": ""}, "2026/2027|entressafra": {"crop": "braquiaria", "stage": "Planejado", "plantDate": "", "harvestDate": "", "yieldResult": "", "notes": ""}}, "soilRec": {"hasRecommendation": true, "matchStatus": "confirmado", "ficha": "Entrada de Baixo (Piu) — T1 (Parte 2: 8,62 ha)", "calcario_tha": 2.0, "calcario_real_t": 17.7, "calcario_nota": "2,0 t/ha dolomítico (22,5 t no conjunto Piu + Entrada de baxo em 2026)", "gesso_tha": 1.5, "gesso_nota": "1,5 t/ha programado para 2027 (+1 ano)", "npk_15_15_15_kgha": 280, "kcl_kgha": 80, "ureia_kgha": 100, "boro_lha": 1.3, "obs_tecnica": "Anotado: Plantio Milho. P com nível alto; K baixo; Ureia em V2–V4."}, "soilStatus": {"calcarioAplicado": true, "boroAplicado": true, "baseAplicada": true, "coberturaAplicada": true, "gessoAplicado": false}}, {"id": "plot-pouso-09", "name": "Omero", "coordinates": [[-23.73712356204063, -53.62844484743428], [-23.73823467041765, -53.6269714940853], [-23.73474184748083, -53.62395596084512], [-23.73392696318659, -53.6256954941116]], "areaHa": 9.24, "records": {"2026/2027|safra": {"crop": "milho", "stage": "Planejado", "plantDate": "", "harvestDate": "", "yieldResult": "", "notes": ""}, "2026/2027|safrinha": {"crop": "milheto", "stage": "Planejado", "plantDate": "", "harvestDate": "", "yieldResult": "", "notes": ""}, "2026/2027|entressafra": {"crop": "braquiaria", "stage": "Planejado", "plantDate": "", "harvestDate": "", "yieldResult": "", "notes": ""}, "2025/2026|entressafra": {"crop": "milheto", "stage": "Pastejo/Cobertura", "plantDate": "", "harvestDate": "", "yieldResult": "", "notes": "Cobertura anterior registrada (base rotação 2025/2026)."}}, "soilRec": {"hasRecommendation": true, "matchStatus": "confirmado", "ficha": "Omero, Adelmo — T2 (8,88 ha)", "calcario_tha": 1.8, "calcario_real_t": 16.0, "calcario_nota": "1,8 t/ha dolomítico (16,0 t aplicadas em 2026)", "gesso_tha": 0.6, "gesso_nota": "0,6 t/ha p/ suprir enxofre (ou adubo + enxofre)", "npk_15_15_15_kgha": 280, "kcl_kgha": 80, "ureia_kgha": 100, "boro_lha": 1.3, "obs_tecnica": "Anotado: Pode ser adubo + enxofre no lugar do gesso (0,6 t/ha)."}, "soilStatus": {"calcarioAplicado": true, "boroAplicado": true, "baseAplicada": true, "coberturaAplicada": true, "gessoAplicado": false}}, {"id": "plot-pouso-10", "name": "Adelmo", "coordinates": [[-23.73711815838022, -53.62845216945696], [-23.73389589515984, -53.625688984074], [-23.73356072866229, -53.62659120237391], [-23.73658976779681, -53.62921228959653]], "areaHa": 4.27, "records": {"2026/2027|safra": {"crop": "milho", "stage": "Planejado", "plantDate": "", "harvestDate": "", "yieldResult": "", "notes": ""}, "2026/2027|safrinha": {"crop": "milheto", "stage": "Planejado", "plantDate": "", "harvestDate": "", "yieldResult": "", "notes": ""}, "2026/2027|entressafra": {"crop": "braquiaria", "stage": "Planejado", "plantDate": "", "harvestDate": "", "yieldResult": "", "notes": ""}, "2025/2026|entressafra": {"crop": "milheto", "stage": "Pastejo/Cobertura", "plantDate": "", "harvestDate": "", "yieldResult": "", "notes": "Cobertura anterior registrada (base rotação 2025/2026)."}}, "soilRec": {"hasRecommendation": true, "matchStatus": "confirmado", "ficha": "Omero, Adelmo — T1 (4,32 ha)", "calcario_tha": 1.5, "calcario_real_t": 6.5, "calcario_nota": "1,5 t/ha dolomítico (6,5 t aplicadas em 2026)", "gesso_tha": 2.0, "gesso_nota": "2,0 t/ha programado para 2027 (+1 ano)", "npk_15_15_15_kgha": 280, "kcl_kgha": 80, "ureia_kgha": 100, "boro_lha": 1.3, "obs_tecnica": "P com nível baixo; K baixo; Ureia em V2–V4."}, "soilStatus": {"calcarioAplicado": true, "boroAplicado": true, "baseAplicada": true, "coberturaAplicada": true, "gessoAplicado": false}}, {"id": "plot-pouso-11", "name": "Casa do Lila", "coordinates": [[-23.72983997770841, -53.62217715119366], [-23.72982644499593, -53.62178608267705], [-23.73137760278642, -53.62168847824136], [-23.73170619156331, -53.62142213393168], [-23.72973505967516, -53.61971536461853], [-23.72840312427931, -53.62085340622932]], "areaHa": 4.37, "records": {"2026/2027|safra": {"crop": "braquiaria", "stage": "Planejado", "plantDate": "", "harvestDate": "", "yieldResult": "", "notes": ""}, "2026/2027|safrinha": {"crop": "braquiaria", "stage": "Planejado", "plantDate": "", "harvestDate": "", "yieldResult": "", "notes": ""}}, "soilRec": {"hasRecommendation": false, "matchStatus": "sem_ficha", "ficha": "Sem ficha específica nas 6 folhas enviadas", "calcario_tha": 0, "calcario_real_t": 0, "calcario_nota": "Sem recomendação específica cadastrada", "gesso_tha": 0, "gesso_nota": "Sem recomendação específica cadastrada", "npk_15_15_15_kgha": 0, "kcl_kgha": 0, "ureia_kgha": 0, "boro_lha": 0, "obs_tecnica": ""}, "soilStatus": {"calcarioAplicado": false, "boroAplicado": false, "baseAplicada": false, "coberturaAplicada": false, "gessoAplicado": false}}, {"id": "plot-pouso-12", "name": "Compost", "coordinates": [[-23.72973348982721, -53.62377732548262], [-23.73010835086843, -53.62349034530471], [-23.73005301059079, -53.62306514189134], [-23.72949662405794, -53.62288261531555], [-23.72941993729467, -53.62279168783711], [-23.72946224279961, -53.62262696290249], [-23.72964918845404, -53.62257978957075], [-23.72987420619407, -53.62226260344926], [-23.72837444537369, -53.62091330206979], [-23.72729334515981, -53.62170197688485]], "areaHa": 3.79, "records": {"2026/2027|safra": {"crop": "milho", "stage": "Planejado", "plantDate": "", "harvestDate": "", "yieldResult": "", "notes": ""}, "2026/2027|safrinha": {"crop": "milheto", "stage": "Planejado", "plantDate": "", "harvestDate": "", "yieldResult": "", "notes": ""}, "2026/2027|entressafra": {"crop": "braquiaria", "stage": "Planejado", "plantDate": "", "harvestDate": "", "yieldResult": "", "notes": ""}, "2025/2026|entressafra": {"crop": "sorgo", "stage": "Colhido", "plantDate": "", "harvestDate": "", "yieldResult": "", "notes": "Cultivo anterior registrado (base rotação 2025/2026)."}}, "soilRec": {"hasRecommendation": true, "matchStatus": "confirmado", "ficha": "Compost, Aveia Caixa d'Água — T1 (4,10 ha)", "calcario_tha": 2.2, "calcario_real_t": 9.0, "calcario_nota": "2,2 t/ha dolomítico (9,0 t aplicadas em 2026)", "gesso_tha": 1.5, "gesso_nota": "1,5 t/ha programado para 2027 (+1 ano)", "npk_15_15_15_kgha": 280, "kcl_kgha": 80, "ureia_kgha": 100, "boro_lha": 1.3, "obs_tecnica": "P com nível alto; K baixo; Ureia em V2–V4."}, "soilStatus": {"calcarioAplicado": true, "boroAplicado": true, "baseAplicada": true, "coberturaAplicada": true, "gessoAplicado": false}}, {"id": "plot-pouso-13", "name": "Aveia caixa dágua", "coordinates": [[-23.7272481342731, -53.62178021550628], [-23.7249553866436, -53.62380205479764], [-23.72662538248738, -53.6252046326393], [-23.72812150380399, -53.62646419044754], [-23.72974829010595, -53.62391301565196]], "areaHa": 12.68, "records": {"2026/2027|safra": {"crop": "milho", "stage": "Desenvolvimento Vegetativo", "plantDate": "2026-09-29", "harvestDate": "2027-01-10", "yieldResult": "", "notes": ""}, "2026/2027|safrinha": {"crop": "milheto", "stage": "Planejado", "plantDate": "", "harvestDate": "", "yieldResult": "", "notes": ""}, "2026/2027|entressafra": {"crop": "braquiaria", "stage": "Planejado", "plantDate": "", "harvestDate": "", "yieldResult": "", "notes": ""}, "2025/2026|entressafra": {"crop": "sorgo", "stage": "Colhido", "plantDate": "", "harvestDate": "", "yieldResult": "", "notes": "Cultivo anterior registrado (base rotação 2025/2026)."}}, "soilRec": {"hasRecommendation": true, "matchStatus": "confirmado", "ficha": "Compost, Aveia Caixa d'Água — T2 e T3 (12,96 ha)", "calcario_tha": 2.2, "calcario_real_t": 22.0, "calcario_nota": "2,2 t/ha dolomítico (22,0 t aplicadas no bloco T2+T3 em 2026)", "gesso_tha": 1.5, "gesso_nota": "1,5 t/ha programado para 2027 (+1 ano)", "npk_15_15_15_kgha": 280, "kcl_kgha": 80, "ureia_kgha": 100, "boro_lha": 1.3, "obs_tecnica": "Bloco T2 (5,13 ha) + T3 (7,83 ha) unidos no KML. P alto; K baixo; Ureia V2–V4."}, "soilStatus": {"calcarioAplicado": true, "boroAplicado": true, "baseAplicada": true, "coberturaAplicada": true, "gessoAplicado": false}}, {"id": "plot-pouso-14", "name": "Fazendinha Walquiria", "coordinates": [[-23.72417628185312, -53.6239915982354], [-23.72692902185037, -53.621842683058], [-23.72533962273459, -53.62050351867378], [-23.72358938165549, -53.6220621848633]], "areaHa": 6.46, "records": {"2026/2027|safra": {"crop": "milho", "stage": "Planejado", "plantDate": "", "harvestDate": "", "yieldResult": "", "notes": ""}, "2026/2027|safrinha": {"crop": "milheto", "stage": "Planejado", "plantDate": "", "harvestDate": "", "yieldResult": "", "notes": ""}, "2026/2027|entressafra": {"crop": "braquiaria", "stage": "Planejado", "plantDate": "", "harvestDate": "", "yieldResult": "", "notes": ""}, "2025/2026|entressafra": {"crop": "milheto", "stage": "Pastejo/Cobertura", "plantDate": "", "harvestDate": "", "yieldResult": "", "notes": "Cobertura anterior registrada (base rotação 2025/2026)."}}, "soilRec": {"hasRecommendation": true, "matchStatus": "confirmado", "ficha": "Walquíria — T1 (Lado Sup. Esquerdo)", "calcario_tha": 1.8, "calcario_real_t": 12.5, "calcario_nota": "1,8 t/ha dolomítico (12,5 t aplicadas em 2026)", "gesso_tha": 2.0, "gesso_nota": "2,0 t/ha programado para 2027 (+1 ano)", "npk_15_15_15_kgha": 280, "kcl_kgha": 80, "ureia_kgha": 100, "boro_lha": 1.3, "obs_tecnica": "P com nível baixo (camada 10-20 cm); K baixo (0-10 cm); Ureia em V2–V4."}, "soilStatus": {"calcarioAplicado": true, "boroAplicado": true, "baseAplicada": true, "coberturaAplicada": true, "gessoAplicado": false}}, {"id": "plot-pouso-15", "name": "Walquiria mangeira", "coordinates": [[-23.72360107083984, -53.6220235059378], [-23.72533647903612, -53.62044093362254], [-23.72458126763712, -53.61968369505055], [-23.72440989857806, -53.61979776873211], [-23.7242312673272, -53.61960898740359], [-23.72444360241092, -53.61937288701705], [-23.72327449071255, -53.61796981768851], [-23.7229914086166, -53.62002953574532]], "areaHa": 5.15, "records": {"2026/2027|safra": {"crop": "braquiaria", "stage": "Planejado", "plantDate": "", "harvestDate": "", "yieldResult": "", "notes": ""}}, "soilRec": {"hasRecommendation": false, "matchStatus": "sem_ficha", "ficha": "Sem ficha específica nas 6 folhas enviadas", "calcario_tha": 0, "calcario_real_t": 0, "calcario_nota": "Sem recomendação específica cadastrada", "gesso_tha": 0, "gesso_nota": "Sem recomendação específica cadastrada", "npk_15_15_15_kgha": 0, "kcl_kgha": 0, "ureia_kgha": 0, "boro_lha": 0, "obs_tecnica": ""}, "soilStatus": {"calcarioAplicado": false, "boroAplicado": false, "baseAplicada": false, "coberturaAplicada": false, "gessoAplicado": false}}, {"id": "plot-pouso-16", "name": "Fazendinha", "coordinates": [[-23.72966472128569, -53.61968199788298], [-23.72700779695273, -53.61733139639092], [-23.72447365917873, -53.61929854709164], [-23.72695092576186, -53.62182636612894]], "areaHa": 13.25, "records": {"2026/2027|safra": {"crop": "milho", "stage": "Planejado", "plantDate": "", "harvestDate": "", "yieldResult": "", "notes": ""}, "2026/2027|safrinha": {"crop": "milheto", "stage": "Planejado", "plantDate": "", "harvestDate": "", "yieldResult": "", "notes": ""}, "2026/2027|entressafra": {"crop": "braquiaria", "stage": "Planejado", "plantDate": "", "harvestDate": "", "yieldResult": "", "notes": ""}, "2025/2026|entressafra": {"crop": "milheto", "stage": "Pastejo/Cobertura", "plantDate": "", "harvestDate": "", "yieldResult": "", "notes": "Cobertura anterior registrada (base rotação 2025/2026)."}}, "soilRec": {"hasRecommendation": false, "matchStatus": "sem_ficha", "ficha": "Sem ficha específica nas 6 folhas enviadas", "calcario_tha": 0, "calcario_real_t": 0, "calcario_nota": "Sem recomendação específica cadastrada", "gesso_tha": 0, "gesso_nota": "Sem recomendação específica cadastrada", "npk_15_15_15_kgha": 0, "kcl_kgha": 0, "ureia_kgha": 0, "boro_lha": 0, "obs_tecnica": ""}, "soilStatus": {"calcarioAplicado": false, "boroAplicado": false, "baseAplicada": false, "coberturaAplicada": false, "gessoAplicado": false}}, {"id": "plot-pouso-17", "name": "Walquiria Siriaco", "coordinates": [[-23.7269216805742, -53.61731681211305], [-23.72466579097318, -53.61541843936433], [-23.72326749691446, -53.61787834936732], [-23.72449928664909, -53.6192222656918]], "areaHa": 7.83, "records": {"2026/2027|safra": {"crop": "braquiaria", "stage": "Planejado", "plantDate": "", "harvestDate": "", "yieldResult": "", "notes": ""}}, "soilRec": {"hasRecommendation": false, "matchStatus": "sem_ficha", "ficha": "Sem ficha específica nas 6 folhas enviadas", "calcario_tha": 0, "calcario_real_t": 0, "calcario_nota": "Sem recomendação específica cadastrada", "gesso_tha": 0, "gesso_nota": "Sem recomendação específica cadastrada", "npk_15_15_15_kgha": 0, "kcl_kgha": 0, "ureia_kgha": 0, "boro_lha": 0, "obs_tecnica": ""}, "soilStatus": {"calcarioAplicado": false, "boroAplicado": false, "baseAplicada": false, "coberturaAplicada": false, "gessoAplicado": false}}, {"id": "plot-pouso-18", "name": "Renato", "coordinates": [[-23.72304584633365, -53.61843206321932], [-23.72312339871129, -53.6179444092809], [-23.71931652428963, -53.61393719498075], [-23.71924058742502, -53.61568316264899]], "areaHa": 5.12, "records": {"2026/2027|safra": {"crop": "braquiaria", "stage": "Planejado", "plantDate": "", "harvestDate": "", "yieldResult": "", "notes": ""}}, "soilRec": {"hasRecommendation": false, "matchStatus": "sem_ficha", "ficha": "Sem ficha específica nas 6 folhas enviadas", "calcario_tha": 0, "calcario_real_t": 0, "calcario_nota": "Sem recomendação específica cadastrada", "gesso_tha": 0, "gesso_nota": "Sem recomendação específica cadastrada", "npk_15_15_15_kgha": 0, "kcl_kgha": 0, "ureia_kgha": 0, "boro_lha": 0, "obs_tecnica": ""}, "soilStatus": {"calcarioAplicado": false, "boroAplicado": false, "baseAplicada": false, "coberturaAplicada": false, "gessoAplicado": false}}, {"id": "plot-pouso-19", "name": "Dirceu", "coordinates": [[-23.71918260745176, -53.61462299977015], [-23.71733976583177, -53.61305583655218], [-23.71480813775683, -53.61109888540174], [-23.71468024348244, -53.61436536964787], [-23.71910727905252, -53.61598433234651]], "areaHa": 12.05, "records": {"2026/2027|safra": {"crop": "braquiaria", "stage": "Planejado", "plantDate": "", "harvestDate": "", "yieldResult": "", "notes": ""}}, "soilRec": {"hasRecommendation": false, "matchStatus": "sem_ficha", "ficha": "Sem ficha específica nas 6 folhas enviadas", "calcario_tha": 0, "calcario_real_t": 0, "calcario_nota": "Sem recomendação específica cadastrada", "gesso_tha": 0, "gesso_nota": "Sem recomendação específica cadastrada", "npk_15_15_15_kgha": 0, "kcl_kgha": 0, "ureia_kgha": 0, "boro_lha": 0, "obs_tecnica": ""}, "soilStatus": {"calcarioAplicado": false, "boroAplicado": false, "baseAplicada": false, "coberturaAplicada": false, "gessoAplicado": false}}, {"id": "plot-pouso-20", "name": "Estel", "coordinates": [[-23.71898767899027, -53.6236300842837], [-23.71900697155916, -53.62264688306642], [-23.71360785304157, -53.62329751406528], [-23.71368635797189, -53.62453949892987]], "areaHa": 6.78, "records": {"2026/2027|safra": {"crop": "braquiaria", "stage": "Planejado", "plantDate": "", "harvestDate": "", "yieldResult": "", "notes": ""}}, "soilRec": {"hasRecommendation": false, "matchStatus": "sem_ficha", "ficha": "Sem ficha específica nas 6 folhas enviadas", "calcario_tha": 0, "calcario_real_t": 0, "calcario_nota": "Sem recomendação específica cadastrada", "gesso_tha": 0, "gesso_nota": "Sem recomendação específica cadastrada", "npk_15_15_15_kgha": 0, "kcl_kgha": 0, "ureia_kgha": 0, "boro_lha": 0, "obs_tecnica": ""}, "soilStatus": {"calcarioAplicado": false, "boroAplicado": false, "baseAplicada": false, "coberturaAplicada": false, "gessoAplicado": false}}, {"id": "plot-pouso-21", "name": "Noel", "coordinates": [[-23.72359713779845, -53.6226481239257], [-23.72328246899243, -53.62140633622945], [-23.71907147303616, -53.62107385539852], [-23.71908930451278, -53.62363315232601]], "areaHa": 9.46, "records": {"2026/2027|safra": {"crop": "braquiaria", "stage": "Planejado", "plantDate": "", "harvestDate": "", "yieldResult": "", "notes": ""}}, "soilRec": {"hasRecommendation": false, "matchStatus": "sem_ficha", "ficha": "Sem ficha específica nas 6 folhas enviadas", "calcario_tha": 0, "calcario_real_t": 0, "calcario_nota": "Sem recomendação específica cadastrada", "gesso_tha": 0, "gesso_nota": "Sem recomendação específica cadastrada", "npk_15_15_15_kgha": 0, "kcl_kgha": 0, "ureia_kgha": 0, "boro_lha": 0, "obs_tecnica": ""}, "soilStatus": {"calcarioAplicado": false, "boroAplicado": false, "baseAplicada": false, "coberturaAplicada": false, "gessoAplicado": false}}, {"id": "plot-pouso-22", "name": "Sede", "coordinates": [[-23.72813226570806, -53.62645642124537], [-23.72979899627853, -53.62780312361215], [-23.73023005502879, -53.62696630903377], [-23.73000228571829, -53.62673227738141], [-23.73033520041209, -53.62641184351169], [-23.72984609940749, -53.62616495868998], [-23.72997708261583, -53.62583374869547], [-23.73003843843263, -53.62566509649488], [-23.73014339805069, -53.62565326194184], [-23.73024973395099, -53.62556426186335], [-23.73045354249853, -53.62544453638723], [-23.73066711693752, -53.62520084089398], [-23.73033512661315, -53.62486579916268], [-23.73059763166314, -53.62468503512333], [-23.72975793317569, -53.62395110740237]], "areaHa": 5.34, "records": {"2026/2027|safra": {"crop": "pousio", "stage": "Planejado", "plantDate": "", "harvestDate": "", "yieldResult": "", "notes": ""}}, "soilRec": {"hasRecommendation": false, "matchStatus": "sem_ficha", "ficha": "Sem ficha específica nas 6 folhas enviadas", "calcario_tha": 0, "calcario_real_t": 0, "calcario_nota": "Sem recomendação específica cadastrada", "gesso_tha": 0, "gesso_nota": "Sem recomendação específica cadastrada", "npk_15_15_15_kgha": 0, "kcl_kgha": 0, "ureia_kgha": 0, "boro_lha": 0, "obs_tecnica": ""}, "soilStatus": {"calcarioAplicado": false, "boroAplicado": false, "baseAplicada": false, "coberturaAplicada": false, "gessoAplicado": false}}, {"id": "plot-pouso-23", "name": "Fundo ordenha antiga", "coordinates": [[-23.73016934878979, -53.62770617290431], [-23.73050616261812, -53.62797633105986], [-23.7307812589743, -53.6272923562747], [-23.73105605663589, -53.62653365564809], [-23.73097365993651, -53.62625406121141], [-23.73082381743783, -53.62643108875777], [-23.73082658867959, -53.62661901878295], [-23.73045302742715, -53.62729735545999]], "areaHa": 0.52, "records": {"2026/2027|safra": {"crop": "pousio", "stage": "Planejado", "plantDate": "", "harvestDate": "", "yieldResult": "", "notes": ""}}, "soilRec": {"hasRecommendation": false, "matchStatus": "sem_ficha", "ficha": "Sem ficha específica nas 6 folhas enviadas", "calcario_tha": 0, "calcario_real_t": 0, "calcario_nota": "Sem recomendação específica cadastrada", "gesso_tha": 0, "gesso_nota": "Sem recomendação específica cadastrada", "npk_15_15_15_kgha": 0, "kcl_kgha": 0, "ureia_kgha": 0, "boro_lha": 0, "obs_tecnica": ""}, "soilStatus": {"calcarioAplicado": false, "boroAplicado": false, "baseAplicada": false, "coberturaAplicada": false, "gessoAplicado": false}}, {"id": "plot-pouso-24", "name": "Frente casa", "coordinates": [[-23.73173827648396, -53.62515628683143], [-23.73255557987151, -53.62396684281011], [-23.73323948188201, -53.62271524948866], [-23.73351651041131, -53.62281081166104], [-23.73412275363082, -53.62161309189076], [-23.73432344537383, -53.62137547502208], [-23.73422760841613, -53.62118968568045], [-23.73303234101389, -53.62249770033662], [-23.73254336668279, -53.62320371894175], [-23.73159271475608, -53.62419974100138], [-23.73051656621659, -53.62573797406357], [-23.73051861471663, -53.62600092833672], [-23.73089759489032, -53.62632911717015]], "areaHa": 3.41, "records": {"2026/2027|safra": {"crop": "pousio", "stage": "Planejado", "plantDate": "", "harvestDate": "", "yieldResult": "", "notes": ""}}, "soilRec": {"hasRecommendation": false, "matchStatus": "sem_ficha", "ficha": "Sem ficha específica nas 6 folhas enviadas", "calcario_tha": 0, "calcario_real_t": 0, "calcario_nota": "Sem recomendação específica cadastrada", "gesso_tha": 0, "gesso_nota": "Sem recomendação específica cadastrada", "npk_15_15_15_kgha": 0, "kcl_kgha": 0, "ureia_kgha": 0, "boro_lha": 0, "obs_tecnica": ""}, "soilStatus": {"calcarioAplicado": false, "boroAplicado": false, "baseAplicada": false, "coberturaAplicada": false, "gessoAplicado": false}}, {"id": "plot-pouso-25", "name": "Pasto reserva", "coordinates": [[-23.73446115891707, -53.62192608743658], [-23.73430756248202, -53.62271856474786], [-23.73408374957179, -53.62335513339855], [-23.73574607908134, -53.62477623657354], [-23.73613772706496, -53.6242718767953], [-23.73467374459626, -53.62226042020707], [-23.73433876643404, -53.62140072370281], [-23.73418717108717, -53.62160205539532]], "areaHa": 2.67, "records": {"2026/2027|safra": {"crop": "braquiaria", "stage": "Planejado", "plantDate": "", "harvestDate": "", "yieldResult": "", "notes": ""}, "2026/2027|safrinha": {"crop": "braquiaria", "stage": "Planejado", "plantDate": "", "harvestDate": "", "yieldResult": "", "notes": ""}}, "soilRec": {"hasRecommendation": false, "matchStatus": "sem_ficha", "ficha": "Sem ficha específica nas 6 folhas enviadas", "calcario_tha": 0, "calcario_real_t": 0, "calcario_nota": "Sem recomendação específica cadastrada", "gesso_tha": 0, "gesso_nota": "Sem recomendação específica cadastrada", "npk_15_15_15_kgha": 0, "kcl_kgha": 0, "ureia_kgha": 0, "boro_lha": 0, "obs_tecnica": ""}, "soilStatus": {"calcarioAplicado": false, "boroAplicado": false, "baseAplicada": false, "coberturaAplicada": false, "gessoAplicado": false}}, {"id": "plot-pouso-26", "name": "Pasto dos reservatorios", "coordinates": [[-23.73060588904323, -53.62359952123008], [-23.73103170490835, -53.62351148046724], [-23.73114617026964, -53.62381021405144], [-23.7305925482578, -53.62411533020629], [-23.73019602942495, -53.62412619662463], [-23.73019919565545, -53.62378523454282], [-23.73007930977509, -53.62364106841385], [-23.72979928466152, -53.62385081762955], [-23.73019910546406, -53.62418652642338], [-23.73069191166802, -53.62459737570548], [-23.73104898415047, -53.62424117888789], [-23.73132384604513, -53.62446695804032], [-23.73173849827983, -53.62402546166987], [-23.73181980335243, -53.62388654399372], [-23.73166519454774, -53.62354856431796], [-23.73188387097755, -53.62332941104524], [-23.73193272392739, -53.62312602843325], [-23.73159266079113, -53.62271960757597], [-23.73133445781183, -53.62286168000117], [-23.73096558341531, -53.62303647040006], [-23.73080136492803, -53.62279060243596], [-23.7306122677121, -53.6230323539635], [-23.73061604952102, -53.62325599550157]], "areaHa": 1.97, "records": {"2026/2027|safra": {"crop": "pousio", "stage": "Planejado", "plantDate": "", "harvestDate": "", "yieldResult": "", "notes": ""}}, "soilRec": {"hasRecommendation": false, "matchStatus": "sem_ficha", "ficha": "Sem ficha específica nas 6 folhas enviadas", "calcario_tha": 0, "calcario_real_t": 0, "calcario_nota": "Sem recomendação específica cadastrada", "gesso_tha": 0, "gesso_nota": "Sem recomendação específica cadastrada", "npk_15_15_15_kgha": 0, "kcl_kgha": 0, "ureia_kgha": 0, "boro_lha": 0, "obs_tecnica": ""}, "soilStatus": {"calcarioAplicado": false, "boroAplicado": false, "baseAplicada": false, "coberturaAplicada": false, "gessoAplicado": false}}, {"id": "plot-pouso-27", "name": "Novo", "coordinates": [[-23.71917250246722, -53.61778111165764], [-23.72300579511342, -53.6190921465246], [-23.72307193861788, -53.61848918437813], [-23.71925238213705, -53.61575008648535]], "areaHa": 5.88, "records": {"2026/2027|safra": {"crop": "braquiaria", "stage": "Planejado", "plantDate": "", "harvestDate": "", "yieldResult": "", "notes": ""}}, "soilRec": {"hasRecommendation": false, "matchStatus": "sem_ficha", "ficha": "Sem ficha específica nas 6 folhas enviadas", "calcario_tha": 0, "calcario_real_t": 0, "calcario_nota": "Sem recomendação específica cadastrada", "gesso_tha": 0, "gesso_nota": "Sem recomendação específica cadastrada", "npk_15_15_15_kgha": 0, "kcl_kgha": 0, "ureia_kgha": 0, "boro_lha": 0, "obs_tecnica": ""}, "soilStatus": {"calcarioAplicado": false, "boroAplicado": false, "baseAplicada": false, "coberturaAplicada": false, "gessoAplicado": false}}];
+      return {
+        farmName: 'Fazenda Pouso das Águias — Xambrê (PR)',
+        isDemo: false,
+        plots: realPlots
+      };
+    }
+
+    /**
+     * =========================================================================
+     * 4. ESTADO GLOBAL DA APLICAÇÃO
+     * =========================================================================
+     */
+    let appState = {
+      farmName: '',
+      isDemo: true,
+      plots: [],
+      selectedYear: CURRENT_YEAR_REF,
+      selectedMoment: 'safra',
+      selectedPlotId: null,
+      activeCropFilter: null,
+      searchQuery: '',
+      showLabels: true,
+      currentBasemap: 'satellite'
+    };
+
+    // Referências do Leaflet
+    let map = null;
+    let baseLayers = {};
+    let plotsLayerGroup = null;
+    let plotPolygonRefs = {};
+
+    /**
+     * =========================================================================
+     * 5. CÁLCULO GEODÉSICO DE ÁREA EM HECTARES (GEOMETRIA ESFÉRICA)
+     * =========================================================================
+     */
+    function calculatePolygonAreaHa(latLngCoords) {
+      if (!latLngCoords || latLngCoords.length < 3) return 0;
+
+      const EARTH_RADIUS = 6378137;
+      const toRad = (deg) => (deg * Math.PI) / 180;
+      let areaSqMeters = 0;
+      const len = latLngCoords.length;
+
+      for (let i = 0; i < len; i++) {
+        const p1 = latLngCoords[i];
+        const p2 = latLngCoords[(i + 1) % len];
+
+        const lat1 = toRad(p1[0]);
+        const lon1 = toRad(p1[1]);
+        const lat2 = toRad(p2[0]);
+        const lon2 = toRad(p2[1]);
+
+        areaSqMeters += (lon2 - lon1) * (2 + Math.sin(lat1) + Math.sin(lat2));
+      }
+
+      areaSqMeters = Math.abs((areaSqMeters * EARTH_RADIUS * EARTH_RADIUS) / 2);
+      return Number((areaSqMeters / 10000).toFixed(2));
+    }
+
+    function formatHa(value) {
+      return `${Number(value || 0).toLocaleString('pt-BR', {
+        minimumFractionDigits: 1,
+        maximumFractionDigits: 1
+      })} ha`;
+    }
+
+    /**
+     * =========================================================================
+     * 6. ANÁLISE AGRONÔMICA INTELIGENTE DE ROTAÇÃO (CRONOLÓGICA MULTI-ÉPOCA)
+     * =========================================================================
+     */
+    function findPreviousChronologicalRecord(plot, year, moment) {
+      const currentSlot = getSlotLinearIndex(year, moment);
+      if (currentSlot <= 0 || !plot.records) return null;
+
+      // Varre para trás na linha cronológica até encontrar o registro anterior mais recente
+      for (let idx = currentSlot - 1; idx >= 0; idx--) {
+        const slot = getSlotFromLinearIndex(idx);
+        const key = makePeriodKey(slot.year, slot.moment);
+        if (plot.records[key]) {
+          return {
+            year: slot.year,
+            moment: slot.moment,
+            momentLabel: getMomentInfo(slot.moment).label,
+            record: plot.records[key],
+            distanceSlots: currentSlot - idx
+          };
+        }
+      }
+      return null;
+    }
+
+    function evaluateRotationHealth(plot, year = appState.selectedYear, moment = appState.selectedMoment) {
+      const activeRec = getPlotPeriodRecord(plot, year, moment);
+      const currentCrop = CROPS_CATALOG[activeRec.crop] || CROPS_CATALOG.pousio;
+      const prevInfo = findPreviousChronologicalRecord(plot, year, moment);
+
+      const coverIds = new Set(['milheto', 'braquiaria', 'aveia', 'crotalaria', 'nabo', 'cobertura']);
+      const prodIds = new Set(['milho', 'sorgo']);
+
+      if (!prevInfo) {
+        return {
+          level: 'neutral',
+          title: 'Sem histórico cronológico anterior',
+          message: 'Navegue para épocas ou anos anteriores e registre as culturas passadas para ativar a análise automática de sucessão.'
+        };
+      }
+
+      const prevCrop = CROPS_CATALOG[prevInfo.record.crop] || CROPS_CATALOG.pousio;
+      const prevPeriodLabel = `${prevInfo.year} (${prevInfo.momentLabel})`;
+
+      if (currentCrop.id === 'pousio') {
+        return {
+          level: 'good',
+          title: 'Descanso / Manejo Mecânico de Solo',
+          message: `Área em pousio ou preparo após ${prevCrop.shortName} em ${prevPeriodLabel}. Ótima janela para conservação de palhada, calagem ou descompactação.`
+        };
+      }
+
+      if (prevCrop.id === 'pousio') {
+        return {
+          level: 'good',
+          title: `Retomada de Cultivo (${currentCrop.shortName})`,
+          message: `Entrada de ${currentCrop.shortName} após período de descanso/manejo em ${prevPeriodLabel}.`
+        };
+      }
+
+      if (currentCrop.id === prevCrop.id) {
+        if (currentCrop.id === 'braquiaria') {
+          return {
+            level: 'good',
+            title: 'Manutenção de Pastagem / Cobertura Perene',
+            message: `Continuidade de Braquiária desde ${prevPeriodLabel}. Favorece o acúmulo de raízes, matéria orgânica e suporte forrageiro.`
+          };
+        }
+        if (currentCrop.id === 'milho') {
+          return {
+            level: 'danger',
+            title: 'Atenção: Sucessão Milho sobre Milho',
+            message: `Monocultivo consecutivo detectado em relação a ${prevPeriodLabel} — alto risco de cigarrinha-do-milho, percevejos e extração de N. Avalie intercalar Crotalária, Milheto ou Aveia.`
+          };
+        }
+        if (currentCrop.id === 'sorgo') {
+          return {
+            level: 'danger',
+            title: 'Atenção: Sucessão Sorgo sobre Sorgo',
+            message: `Sucessão consecutiva detectada em relação a ${prevPeriodLabel} — risco aumentado de pulgão-do-sorgo e antracnose.`
+          };
+        }
+        return {
+          level: 'warning',
+          title: `Repetição de ${currentCrop.shortName}`,
+          message: `Cultivo consecutivo de ${currentCrop.shortName} após ${prevPeriodLabel}. Considere alternar espécies para diversificar o sistema radicular.`
+        };
+      }
+
+      if (coverIds.has(currentCrop.id) && prodIds.has(prevCrop.id)) {
+        const extraN = currentCrop.id === 'crotalaria' ? ' e fixação biológica de nitrogênio (FBN)' : '';
+        return {
+          level: 'good',
+          title: `Excelente Cobertura (${prevCrop.shortName} → ${currentCrop.shortName})`,
+          message: `Sucessão estratégica após ${prevCrop.shortName} (${prevPeriodLabel}). Promove formação de palhada, ciclagem de nutrientes${extraN} e quebra de ciclo de pragas.`
+        };
+      }
+
+      if (prodIds.has(currentCrop.id) && coverIds.has(prevCrop.id)) {
+        return {
+          level: 'good',
+          title: `Plantio Direto Beneficiado (${prevCrop.shortName} → ${currentCrop.shortName})`,
+          message: `Cultivo de ${currentCrop.shortName} sobre cobertura de ${prevCrop.shortName} (${prevPeriodLabel}). Favorece retenção de umidade, ciclagem de K/N e estabilidade térmica do solo.`
+        };
+      }
+
+      if (coverIds.has(currentCrop.id) && coverIds.has(prevCrop.id)) {
+        return {
+          level: 'good',
+          title: `Consórcio / Sucessão de Coberturas (${prevCrop.shortName} → ${currentCrop.shortName})`,
+          message: `Excelente diversidade de palhada e raízes entre ${prevCrop.shortName} (${prevPeriodLabel}) e ${currentCrop.shortName}.`
+        };
+      }
+
+      return {
+        level: 'warning',
+        title: `Sucessão entre Gramíneas Produtoras (${prevCrop.shortName} → ${currentCrop.shortName})`,
+        message: `Alternância entre ${prevCrop.shortName} (${prevPeriodLabel}) e ${currentCrop.shortName}. Ambas são gramíneas de colheita; programe cultura de cobertura na próxima janela.`
+      };
+    }
+
+    /**
+     * =========================================================================
+     * 7. PERSISTÊNCIA EM LOCALSTORAGE E MIGRAÇÃO AUTOMÁTICA V1 -> V2
+     * =========================================================================
+     */
+    function saveStateToStorage() {
+      try {
+        const payload = {
+          farmName: appState.farmName,
+          isDemo: appState.isDemo,
+          selectedYear: appState.selectedYear,
+          selectedMoment: appState.selectedMoment,
+          plots: appState.plots
+        };
+        localStorage.setItem(STORAGE_KEY_V2, JSON.stringify(payload));
+
+        const indicator = document.getElementById('saveStatusIndicator');
+        if (indicator) {
+          indicator.textContent = '• Salvo agora';
+          indicator.classList.remove('text-emerald-300/80');
+          indicator.classList.add('text-amber-300');
+          setTimeout(() => {
+            indicator.textContent = '• Salvo';
+            indicator.classList.remove('text-amber-300');
+            indicator.classList.add('text-emerald-300/80');
+          }, 1200);
+        }
+      } catch (err) {
+        console.error('Erro ao salvar no localStorage:', err);
+      }
+    }
+
+    function migrateV1ToV2(v1Data) {
+      if (!v1Data || !Array.isArray(v1Data.plots) || v1Data.plots.length === 0) return null;
+      // Se o dado v1 era apenas a demo antiga, carrega a nova demo multi-período
+      if (v1Data.isDemo) return null;
+
+      const migratedPlots = v1Data.plots.map(oldPlot => {
+        const validCrop = CROPS_CATALOG[oldPlot.crop] ? oldPlot.crop : 'pousio';
+        const records = {
+          [`${CURRENT_YEAR_REF}|safra`]: {
+            crop: validCrop,
+            stage: oldPlot.stage || 'Planejado',
+            plantDate: oldPlot.plantDate || '',
+            harvestDate: oldPlot.harvestDate || '',
+            yieldResult: '',
+            notes: oldPlot.notes || ''
+          }
+        };
+
+        // Preserva eventuais históricos antigos em safras anteriores
+        if (Array.isArray(oldPlot.history)) {
+          const fallbackSlots = ['2025/2026|safrinha', '2025/2026|safra', '2024/2025|safra'];
+          oldPlot.history.forEach((h, idx) => {
+            const slotKey = fallbackSlots[idx];
+            if (slotKey) {
+              records[slotKey] = {
+                crop: CROPS_CATALOG[h.crop] ? h.crop : 'pousio',
+                stage: 'Colhido',
+                plantDate: '',
+                harvestDate: '',
+                yieldResult: '',
+                notes: `${h.season || ''} ${h.notes || ''}`.trim()
+              };
+            }
+          });
+        }
+
+        return {
+          id: oldPlot.id,
+          name: oldPlot.name,
+          coordinates: oldPlot.coordinates,
+          areaHa: oldPlot.areaHa || calculatePolygonAreaHa(oldPlot.coordinates),
+          records
+        };
+      });
+
+      return {
+        farmName: v1Data.farmName || 'Minha Propriedade Rural',
+        isDemo: false,
+        selectedYear: CURRENT_YEAR_REF,
+        selectedMoment: 'safra',
+        plots: migratedPlots
+      };
+    }
+
+    function loadStateFromStorage() {
+      try {
+        const rawV2 = localStorage.getItem(STORAGE_KEY_V2);
+        if (rawV2) {
+          const parsed = JSON.parse(rawV2);
+          if (parsed && Array.isArray(parsed.plots) && parsed.plots.length > 0) {
+            return parsed;
+          }
+        }
+
+        // Ignora cache v1 antigo para garantir dados completos da Farmer's Consultoria
+      } catch (err) {
+        console.error('Erro ao carregar dados salvos:', err);
+      }
+      return null;
+    }
+
+    /**
+     * =========================================================================
+     * 8. INICIALIZAÇÃO DO MAPA LEAFLET & CAMADAS DE SATÉLITE
+     * =========================================================================
+     */
+    function initMap() {
+      map = L.map('map', {
+        center: [-23.7315, -53.6210],
+        zoom: 14,
+        zoomControl: true
+      });
+
+      const esriSatellite = L.tileLayer(
+        'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+        {
+          attribution: 'Imagens &copy; Esri, Maxar, Earthstar Geographics',
+          maxZoom: 19
+        }
+      );
+
+      const esriHybridBase = L.tileLayer(
+        'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+        {
+          attribution: 'Imagens &copy; Esri',
+          maxZoom: 19
+        }
+      );
+      const esriLabelsOverlay = L.tileLayer(
+        'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
+        {
+          maxZoom: 19,
+          pane: 'overlayPane'
+        }
+      );
+      const esriHybridGroup = L.layerGroup([esriHybridBase, esriLabelsOverlay]);
+
+      const osmStreets = L.tileLayer(
+        'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+        {
+          attribution: '&copy; OpenStreetMap contributors',
+          maxZoom: 19
+        }
+      );
+
+      baseLayers = {
+        satellite: esriSatellite,
+        hybrid: esriHybridGroup,
+        streets: osmStreets
+      };
+
+      baseLayers.satellite.addTo(map);
+      plotsLayerGroup = L.layerGroup().addTo(map);
+
+      map.on('click', () => {
+        if (appState.selectedPlotId) {
+          selectPlot(null);
+        }
+      });
+    }
+
+    function setBasemap(type) {
+      if (!baseLayers[type] || appState.currentBasemap === type) return;
+
+      Object.values(baseLayers).forEach(layer => {
+        if (map.hasLayer(layer)) {
+          map.removeLayer(layer);
+        }
+      });
+
+      baseLayers[type].addTo(map);
+      appState.currentBasemap = type;
+
+      document.querySelectorAll('.basemap-btn').forEach(btn => {
+        if (btn.dataset.basemap === type) {
+          btn.classList.add('bg-agro-900', 'text-white');
+          btn.classList.remove('text-slate-700', 'hover:bg-slate-100');
+        } else {
+          btn.classList.remove('bg-agro-900', 'text-white');
+          btn.classList.add('text-slate-700', 'hover:bg-slate-100');
+        }
+      });
+    }
+
+    /**
+     * =========================================================================
+     * 9. CONTROLE TEMPORAL (ANO AGRÍCOLA + 3 MOMENTOS + COPIAR PERÍODO ANTERIOR)
+     * =========================================================================
+     */
+    function initTemporalControls() {
+      const yearSelect = document.getElementById('yearSelector');
+      yearSelect.innerHTML = AGRICULTURAL_YEARS
+        .map(y => `<option value="${y}" class="bg-slate-900 text-white">${y}</option>`)
+        .join('');
+    }
+
+    function renderTemporalBar() {
+      const yearSelect = document.getElementById('yearSelector');
+      yearSelect.value = appState.selectedYear;
+
+      const yIdx = AGRICULTURAL_YEARS.indexOf(appState.selectedYear);
+      const refIdx = AGRICULTURAL_YEARS.indexOf(CURRENT_YEAR_REF);
+
+      document.getElementById('btnPrevYear').disabled = yIdx <= 0;
+      document.getElementById('btnNextYear').disabled = yIdx >= AGRICULTURAL_YEARS.length - 1;
+
+      // Atualiza Badge Contextual (Histórico / Safra Atual / Planejamento Futuro)
+      const badge = document.getElementById('temporalContextBadge');
+      const mapDot = document.getElementById('mapFloatingPeriodDot');
+      const momentInfo = getMomentInfo(appState.selectedMoment);
+
+      if (yIdx < refIdx) {
+        badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold border bg-amber-500/20 text-amber-200 border-amber-400/40';
+        badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span> Histórico (Safra Passada)`;
+        mapDot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400';
+      } else if (yIdx === refIdx) {
+        badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold border bg-emerald-500/20 text-emerald-200 border-emerald-400/40';
+        badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Safra Atual (${CURRENT_YEAR_REF})`;
+        mapDot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400';
+      } else {
+        badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold border bg-sky-500/20 text-sky-200 border-sky-400/40';
+        badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-sky-400"></span> Planejamento Futuro`;
+        mapDot.className = 'w-2.5 h-2.5 rounded-full bg-sky-400';
+      }
+
+      // Atualiza botões dos 3 momentos
+      document.querySelectorAll('.moment-btn').forEach(btn => {
+        if (btn.dataset.moment === appState.selectedMoment) {
+          btn.classList.add('bg-amber-400', 'text-slate-950', 'shadow-xs');
+          btn.classList.remove('text-slate-300', 'hover:bg-slate-700/70');
+        } else {
+          btn.classList.remove('bg-amber-400', 'text-slate-950', 'shadow-xs');
+          btn.classList.add('text-slate-300', 'hover:bg-slate-700/70');
+        }
+      });
+
+      // Sincroniza etiquetas de período no Dashboard e no Mapa
+      const periodText = `${appState.selectedYear} • ${momentInfo.label}`;
+      document.getElementById('dashboardPeriodPill').textContent = periodText;
+      document.getElementById('cropAreaPeriodSubtitle').textContent = `Ano ${appState.selectedYear} • ${momentInfo.label} (clique p/ filtrar)`;
+      document.getElementById('mapFloatingPeriodText').textContent = periodText;
+    }
+
+    function setActivePeriod(newYear, newMoment) {
+      if (AGRICULTURAL_YEARS.includes(newYear)) {
+        appState.selectedYear = newYear;
+      }
+      if (MOMENTS_CATALOG.some(m => m.id === newMoment)) {
+        appState.selectedMoment = newMoment;
+      }
+
+      saveStateToStorage();
+      renderTemporalBar();
+      renderMapPlots(false);
+
+      if (appState.selectedPlotId) {
+        selectPlot(appState.selectedPlotId, false);
+      } else {
+        renderDashboard();
+      }
+    }
+
+    function handleCopyPreviousPeriod() {
+      const currentSlot = getSlotLinearIndex(appState.selectedYear, appState.selectedMoment);
+      if (currentSlot <= 0) {
+        showToast('Já estamos no primeiro período disponível (2022/2023 • Safra).', 'info');
+        return;
+      }
+
+      const prevSlot = getSlotFromLinearIndex(currentSlot - 1);
+      const prevMomentObj = getMomentInfo(prevSlot.moment);
+      const currMomentObj = getMomentInfo(appState.selectedMoment);
+
+      const yIdx = AGRICULTURAL_YEARS.indexOf(appState.selectedYear);
+      const sameEpochPrevYear = yIdx > 0 ? AGRICULTURAL_YEARS[yIdx - 1] : null;
+
+      const actions = [
+        { label: 'Cancelar', style: 'secondary', onClick: closeCustomModal },
+        {
+          label: `Copiar ${prevSlot.year} (${prevMomentObj.label})`,
+          style: 'emerald',
+          onClick: () => {
+            executeCopyFromPeriod(prevSlot.year, prevSlot.moment);
+            closeCustomModal();
+          }
+        }
+      ];
+
+      if (sameEpochPrevYear) {
+        actions.push({
+          label: `Copiar ${sameEpochPrevYear} (${currMomentObj.label})`,
+          style: 'primary',
+          onClick: () => {
+            executeCopyFromPeriod(sameEpochPrevYear, appState.selectedMoment);
+            closeCustomModal();
+          }
+        });
+      }
+
+      openCustomModal({
+        title: 'Copiar Planejamento / Histórico',
+        subtitle: `Destino: ${appState.selectedYear} • ${currMomentObj.label}`,
+        body: `Escolha de qual período deseja copiar as culturas dos ${appState.plots.length} talhões para o período atual (${appState.selectedYear} • ${currMomentObj.label}). Depois você poderá ajustar apenas os talhões que rotacionarem.`,
+        actions
+      });
+    }
+
+    function executeCopyFromPeriod(sourceYear, sourceMoment) {
+      const targetKey = makePeriodKey(appState.selectedYear, appState.selectedMoment);
+      let copiedCount = 0;
+
+      appState.plots.forEach(plot => {
+        const sourceRec = getPlotPeriodRecord(plot, sourceYear, sourceMoment);
+        if (!plot.records) plot.records = {};
+        plot.records[targetKey] = {
+          crop: sourceRec.crop,
+          stage: 'Planejado',
+          plantDate: '',
+          harvestDate: '',
+          yieldResult: '',
+          notes: sourceRec.notes ? `(Base ${sourceYear} ${getMomentInfo(sourceMoment).label}) ${sourceRec.notes}` : ''
+        };
+        copiedCount++;
+      });
+
+      saveStateToStorage();
+      renderMapPlots(false);
+      if (appState.selectedPlotId) {
+        selectPlot(appState.selectedPlotId, false);
+      } else {
+        renderDashboard();
+      }
+      showToast(`${copiedCount} talhões copiados de ${sourceYear} (${getMomentInfo(sourceMoment).label})!`, 'success');
+    }
+
+    /**
+     * =========================================================================
+     * 10. RENDERIZAÇÃO DOS TALHÕES NO MAPA (POLÍGONOS + RÓTULOS PERMANENTES)
+     * =========================================================================
+     */
+    function renderMapPlots(fitBoundsAfter = false) {
+      plotsLayerGroup.clearLayers();
+      plotPolygonRefs = {};
+
+      const boundsList = [];
+
+      appState.plots.forEach(plot => {
+        const rec = getPlotPeriodRecord(plot, appState.selectedYear, appState.selectedMoment);
+        const cropInfo = CROPS_CATALOG[rec.crop] || CROPS_CATALOG.pousio;
+        const isSelected = appState.selectedPlotId === plot.id;
+        const isFilteredOut = appState.activeCropFilter && appState.activeCropFilter !== cropInfo.id;
+
+        const polyStyle = {
+          color: isSelected ? '#facc15' : '#ffffff',
+          weight: isSelected ? 3.5 : 2,
+          opacity: isFilteredOut ? 0.22 : 0.95,
+          fillColor: cropInfo.color,
+          fillOpacity: isFilteredOut ? 0.1 : (isSelected ? 0.62 : cropInfo.fillOpacity)
+        };
+
+        const polygon = L.polygon(plot.coordinates, polyStyle);
+
+        if (appState.showLabels && !isFilteredOut) {
+          const labelHtml = `
+            <div class="flex items-center gap-1.5">
+              <span style="background:${cropInfo.color};" class="w-2.5 h-2.5 rounded-full inline-block shrink-0 border border-white/70"></span>
+              <span class="font-bold text-white">${escapeHtml(plot.name)}</span>
+              <span class="text-slate-300">•</span>
+              <span class="font-semibold text-amber-200">${cropInfo.shortName}</span>
+              <span class="text-slate-300">•</span>
+              <span class="font-mono text-slate-200">${formatHa(plot.areaHa)}</span>
+            </div>
+          `;
+
+          polygon.bindTooltip(labelHtml, {
+            permanent: true,
+            direction: 'center',
+            className: isSelected ? 'talhao-label talhao-label-selected' : 'talhao-label'
+          });
+        }
+
+        polygon.on('mouseover', function () {
+          if (appState.selectedPlotId !== plot.id) {
+            this.setStyle({
+              weight: 3.5,
+              color: '#fde047',
+              fillOpacity: Math.min(0.72, cropInfo.fillOpacity + 0.16)
+            });
+            this.bringToFront();
+          }
+        });
+
+        polygon.on('mouseout', function () {
+          if (appState.selectedPlotId !== plot.id) {
+            this.setStyle(polyStyle);
+          }
+        });
+
+        polygon.on('click', function (e) {
+          L.DomEvent.stopPropagation(e);
+          selectPlot(plot.id, false);
+          if (window.innerWidth < 768) {
+            switchMobileTab('panel');
+          }
+        });
+
+        polygon.addTo(plotsLayerGroup);
+        plotPolygonRefs[plot.id] = polygon;
+        boundsList.push(polygon.getBounds());
+      });
+
+      if (fitBoundsAfter && boundsList.length > 0) {
+        fitFarmBounds();
+      }
+    }
+
+    function fitFarmBounds() {
+      const polygons = Object.values(plotPolygonRefs);
+      if (polygons.length === 0) return;
+
+      const group = L.featureGroup(polygons);
+      map.fitBounds(group.getBounds(), {
+        padding: [42, 42],
+        maxZoom: 16
+      });
+    }
+
+    /**
+     * =========================================================================
+     * 11. DASHBOARD & PAINEL DEDICADO DE ÁREA TOTAL POR CULTURA
+     * =========================================================================
+     */
+    function renderDashboard() {
+      const totalArea = appState.plots.reduce((acc, p) => acc + (p.areaHa || 0), 0);
+      const totalPlots = appState.plots.length;
+
+      const alertsCount = appState.plots.filter(p => {
+        const evalResult = evaluateRotationHealth(p, appState.selectedYear, appState.selectedMoment);
+        return evalResult.level === 'danger' || evalResult.level === 'warning';
+      }).length;
+
+      document.getElementById('kpiTotalArea').textContent = formatHa(totalArea);
+      document.getElementById('kpiTotalPlots').textContent = totalPlots;
+      document.getElementById('kpiAlertCount').textContent = alertsCount;
+      document.getElementById('mobilePlotCount').textContent = totalPlots;
+      document.getElementById('cropAreaGrandTotal').textContent = formatHa(totalArea);
+
+      // Soma área e número de talhões para cada uma das 5 culturas no período selecionado
+      const areaByCrop = {};
+      Object.keys(CROPS_CATALOG).forEach(key => {
+        areaByCrop[key] = { area: 0, count: 0 };
+      });
+
+      appState.plots.forEach(p => {
+        const rec = getPlotPeriodRecord(p, appState.selectedYear, appState.selectedMoment);
+        const key = CROPS_CATALOG[rec.crop] ? rec.crop : 'pousio';
+        areaByCrop[key].area += p.areaHa || 0;
+        areaByCrop[key].count += 1;
+      });
+
+      // Renderiza barra proporcional empilhada
+      const stackedBar = document.getElementById('cropStackedBar');
+      stackedBar.innerHTML = '';
+
+      Object.values(CROPS_CATALOG).forEach(crop => {
+        const data = areaByCrop[crop.id];
+        if (!data || data.area <= 0) return;
+        const pct = totalArea > 0 ? (data.area / totalArea) * 100 : 0;
+        const segment = document.createElement('div');
+        segment.style.width = `${pct}%`;
+        segment.style.backgroundColor = crop.color;
+        segment.className = 'h-full rounded-xs transition-all duration-300';
+        segment.title = `${crop.shortName}: ${formatHa(data.area)} (${pct.toFixed(1)}%)`;
+        stackedBar.appendChild(segment);
+      });
+
+      // Renderiza lista detalhada contendo TODAS as 5 culturas
+      const breakdownList = document.getElementById('cropAreaBreakdownList');
+      breakdownList.innerHTML = '';
+
+      Object.values(CROPS_CATALOG).forEach(crop => {
+        const data = areaByCrop[crop.id] || { area: 0, count: 0 };
+        const pct = totalArea > 0 ? (data.area / totalArea) * 100 : 0;
+        const isFiltered = appState.activeCropFilter === crop.id;
+
+        const rowBtn = document.createElement('button');
+        rowBtn.type = 'button';
+        rowBtn.className = `w-full text-left p-2 rounded-xl border transition cursor-pointer ${
+          isFiltered
+            ? 'bg-agro-900 text-white border-agro-900 shadow-xs'
+            : data.area > 0
+              ? 'bg-slate-50/70 hover:bg-slate-100/90 text-slate-800 border-slate-200/80'
+              : 'bg-white hover:bg-slate-50 text-slate-400 border-slate-100'
+        }`;
+
+        rowBtn.innerHTML = `
+          <div class="flex items-center justify-between gap-2 text-xs">
+            <div class="flex items-center gap-2 min-w-0">
+              <span style="background:${crop.color}" class="w-3 h-3 rounded-full shrink-0 border border-black/15"></span>
+              <span class="font-bold truncate">${crop.shortName}</span>
+              <span class="text-[10px] font-medium px-1.5 py-0.2 rounded ${
+                isFiltered ? 'bg-white/15 text-emerald-100' : 'bg-slate-200/70 text-slate-600'
+              }">
+                ${data.count} ${data.count === 1 ? 'talhão' : 'talhões'}
+              </span>
+            </div>
+            <div class="flex items-center gap-2 shrink-0 font-mono">
+              <span class="text-[11px] ${isFiltered ? 'text-emerald-200' : 'text-slate-500'}">${pct.toFixed(0)}%</span>
+              <span class="font-extrabold text-xs ${isFiltered ? 'text-amber-300' : data.area > 0 ? 'text-slate-900' : 'text-slate-400'}">
+                ${formatHa(data.area)}
+              </span>
+            </div>
+          </div>
+          <div class="w-full h-1.5 rounded-full overflow-hidden mt-1.5 ${isFiltered ? 'bg-white/15' : 'bg-slate-200/80'}">
+            <div style="width:${pct}%; background-color:${crop.color};" class="h-full rounded-full transition-all duration-300"></div>
+          </div>
+        `;
+
+        rowBtn.addEventListener('click', () => {
+          toggleCropFilter(crop.id);
+        });
+
+        breakdownList.appendChild(rowBtn);
+      });
+
+      // Atualiza banners e botões de filtro ativo
+      const clearBtn = document.getElementById('btnClearCropFilter');
+      const mapBanner = document.getElementById('activeMapFilterBanner');
+      if (appState.activeCropFilter) {
+        const activeCropObj = CROPS_CATALOG[appState.activeCropFilter];
+        const filteredData = areaByCrop[appState.activeCropFilter] || { area: 0, count: 0 };
+        clearBtn.classList.remove('hidden');
+        mapBanner.classList.remove('hidden');
+        document.getElementById('activeMapFilterText').textContent =
+          `Filtrando: ${activeCropObj.shortName} (${filteredData.count} talhões • ${formatHa(filteredData.area)})`;
+      } else {
+        clearBtn.classList.add('hidden');
+        mapBanner.classList.add('hidden');
+      }
+
+      renderPlotsList();
+    }
+
+    function renderPlotsList() {
+      const container = document.getElementById('plotsListContainer');
+      container.innerHTML = '';
+
+      const query = appState.searchQuery.trim().toLowerCase();
+      const filtered = appState.plots.filter(plot => {
+        const rec = getPlotPeriodRecord(plot, appState.selectedYear, appState.selectedMoment);
+        const crop = CROPS_CATALOG[rec.crop] || CROPS_CATALOG.pousio;
+        const matchesCrop = !appState.activeCropFilter || crop.id === appState.activeCropFilter;
+        const matchesQuery =
+          !query ||
+          plot.name.toLowerCase().includes(query) ||
+          crop.name.toLowerCase().includes(query) ||
+          (rec.stage && rec.stage.toLowerCase().includes(query));
+        return matchesCrop && matchesQuery;
+      });
+
+      if (filtered.length === 0) {
+        container.innerHTML = `
+          <div class="text-center py-8 px-4 bg-white rounded-xl border border-dashed border-slate-300">
+            <p class="text-xs font-semibold text-slate-600">Nenhum talhão encontrado com este filtro.</p>
+            <p class="text-[11px] text-slate-400 mt-1">Limpe a busca ou altere o filtro de cultura.</p>
+          </div>
+        `;
+        return;
+      }
+
+      filtered.forEach(plot => {
+        const rec = getPlotPeriodRecord(plot, appState.selectedYear, appState.selectedMoment);
+        const crop = CROPS_CATALOG[rec.crop] || CROPS_CATALOG.pousio;
+        const health = evaluateRotationHealth(plot, appState.selectedYear, appState.selectedMoment);
+
+        let alertPill = '';
+        if (health.level === 'danger') {
+          alertPill = `<span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-red-100 text-red-700" title="${escapeHtml(health.title)}">! Sucessão</span>`;
+        } else if (health.level === 'warning') {
+          alertPill = `<span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800" title="${escapeHtml(health.title)}">! Atenção</span>`;
+        }
+
+        const card = document.createElement('div');
+        card.className = 'bg-white hover:bg-emerald-50/40 border border-slate-200 hover:border-agro-600/50 rounded-xl p-3 transition shadow-2xs cursor-pointer group';
+        card.innerHTML = `
+          <div class="flex items-start justify-between gap-2">
+            <div class="flex items-center gap-2 min-w-0">
+              <span style="background:${crop.color}" class="w-3.5 h-3.5 rounded-md shrink-0 shadow-xs border border-black/15"></span>
+              <h4 class="text-xs font-bold text-slate-900 truncate group-hover:text-agro-900">${escapeHtml(plot.name)}</h4>
+            </div>
+            <span class="font-mono text-xs font-bold text-slate-700 bg-slate-100 px-2 py-0.5 rounded-md shrink-0">
+              ${formatHa(plot.areaHa)}
+            </span>
+          </div>
+          <div class="mt-2 flex items-center justify-between gap-2 text-[11px]">
+            <div class="flex items-center gap-1.5 min-w-0">
+              <span class="font-semibold text-slate-700 truncate">${crop.shortName}</span>
+              <span class="text-slate-300">•</span>
+              <span class="text-slate-500 truncate">${escapeHtml(rec.stage || 'Planejado')}</span>
+              ${rec.yieldResult ? `<span class="text-emerald-700 font-mono font-semibold truncate">(${escapeHtml(rec.yieldResult)})</span>` : ''}
+            </div>
+            ${alertPill}
+          </div>
+        `;
+
+        card.addEventListener('click', () => {
+          selectPlot(plot.id, true);
+        });
+
+        container.appendChild(card);
+      });
+    }
+
+    function toggleCropFilter(cropId) {
+      if (appState.activeCropFilter === cropId) {
+        appState.activeCropFilter = null;
+      } else {
+        appState.activeCropFilter = cropId;
+      }
+      renderDashboard();
+      renderMapPlots(false);
+    }
+
+    /**
+     * =========================================================================
+     * 12. PAINEL DE GESTÃO DO TALHÃO (3 MOMENTOS DO ANO + LINHA DO TEMPO)
+     * =========================================================================
+     */
+    function selectPlot(plotId, zoomToPlot = false) {
+      appState.selectedPlotId = plotId;
+
+      const dashboardView = document.getElementById('dashboardView');
+      const detailView = document.getElementById('plotDetailView');
+
+      if (!plotId) {
+        dashboardView.classList.remove('hidden');
+        dashboardView.classList.add('flex');
+        detailView.classList.add('hidden');
+        detailView.classList.remove('flex');
+        renderDashboard();
+        renderMapPlots(false);
+        return;
+      }
+
+      const plotIndex = appState.plots.findIndex(p => p.id === plotId);
+      if (plotIndex === -1) return;
+
+      const plot = appState.plots[plotIndex];
+      const rec = getPlotPeriodRecord(plot, appState.selectedYear, appState.selectedMoment);
+      const momentObj = getMomentInfo(appState.selectedMoment);
+
+      dashboardView.classList.add('hidden');
+      dashboardView.classList.remove('flex');
+      detailView.classList.remove('hidden');
+      detailView.classList.add('flex');
+
+      document.getElementById('plotIndexIndicator').textContent = `${plotIndex + 1} / ${appState.plots.length}`;
+      document.getElementById('editPlotName').value = plot.name;
+      document.getElementById('editPlotAreaBadge').textContent = formatHa(plot.areaHa);
+      document.getElementById('editPeriodFormTitle').textContent = `Registro: ${appState.selectedYear} • ${momentObj.label}`;
+
+      document.getElementById('editPlotStage').value = rec.stage || 'Planejado';
+      document.getElementById('editPlotYield').value = rec.yieldResult || '';
+      document.getElementById('editPlotPlantDate').value = rec.plantDate || '';
+      document.getElementById('editPlotHarvestDate').value = rec.harvestDate || '';
+      document.getElementById('editPlotNotes').value = rec.notes || '';
+
+      renderPlot3MomentsCards(plot);
+      renderCropSelectorButtons(plot, rec);
+      renderSoilRecommendation(plot);
+      renderAgronomicAlert(plot);
+      renderRotationTimeline(plot);
+      renderMapPlots(false);
+
+      if (zoomToPlot && plotPolygonRefs[plot.id]) {
+        map.fitBounds(plotPolygonRefs[plot.id].getBounds(), {
+          padding: [70, 70],
+          maxZoom: 16
+        });
+      }
+    }
+
+    /**
+     * Renderiza os 3 cartões (Safra | Safrinha | Entressafra) para o ano selecionado
+     */
+    function renderPlot3MomentsCards(plot) {
+      document.getElementById('plot3MomentsYearLabel').textContent = appState.selectedYear;
+      const grid = document.getElementById('plot3MomentsGrid');
+      grid.innerHTML = '';
+
+      MOMENTS_CATALOG.forEach(m => {
+        const rec = getPlotPeriodRecord(plot, appState.selectedYear, m.id);
+        const crop = CROPS_CATALOG[rec.crop] || CROPS_CATALOG.pousio;
+        const isCurrentMoment = appState.selectedMoment === m.id;
+
+        const cardBtn = document.createElement('button');
+        cardBtn.type = 'button';
+        cardBtn.className = `p-2 rounded-lg border text-left transition cursor-pointer flex flex-col justify-between ${
+          isCurrentMoment
+            ? 'bg-slate-800 border-amber-400 ring-1 ring-amber-400/50'
+            : 'bg-slate-800/40 hover:bg-slate-800/80 border-slate-700'
+        }`;
+
+        cardBtn.innerHTML = `
+          <span class="text-[10px] font-bold uppercase tracking-wide ${isCurrentMoment ? 'text-amber-300' : 'text-slate-400'}">
+            ${m.label}
+          </span>
+          <div class="flex items-center gap-1.5 mt-1">
+            <span style="background:${crop.color}" class="w-2.5 h-2.5 rounded-full shrink-0 border border-white/40"></span>
+            <span class="text-[11px] font-bold text-white truncate">${crop.shortName}</span>
+          </div>
+        `;
+
+        cardBtn.addEventListener('click', () => {
+          setActivePeriod(appState.selectedYear, m.id);
+        });
+
+        grid.appendChild(cardBtn);
+      });
+    }
+
+    function renderCropSelectorButtons(plot, activeRec) {
+      const grid = document.getElementById('cropSelectorGrid');
+      grid.innerHTML = '';
+
+      Object.values(CROPS_CATALOG).forEach(crop => {
+        const isCurrent = activeRec.crop === crop.id;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `flex items-center gap-2 px-2.5 py-2 rounded-xl border text-left text-xs transition cursor-pointer ${
+          isCurrent
+            ? 'bg-slate-900 text-white border-slate-900 font-bold shadow-xs'
+            : 'bg-white hover:bg-slate-50 text-slate-700 border-slate-200 font-medium'
+        }`;
+
+        btn.innerHTML = `
+          <span style="background:${crop.color}" class="w-3 h-3 rounded-full shrink-0 border border-white/60"></span>
+          <span class="truncate">${crop.shortName}</span>
+        `;
+
+        btn.addEventListener('click', () => {
+          const mutableRec = ensureMutablePeriodRecord(plot, appState.selectedYear, appState.selectedMoment);
+          mutableRec.crop = crop.id;
+          saveStateToStorage();
+          selectPlot(plot.id, false);
+        });
+
+        grid.appendChild(btn);
+      });
+    }
+
+    function renderSoilRecommendation(plot) {
+      const box = document.getElementById('soilRecommendationBox');
+      if (!box) return;
+
+      const area = plot.areaHa || 0;
+      const rec = plot.soilRec || { hasRecommendation: false };
+      if (!plot.soilStatus) {
+        plot.soilStatus = {
+          calcarioAplicado: Boolean(rec.hasRecommendation),
+          boroAplicado: Boolean(rec.hasRecommendation),
+          baseAplicada: Boolean(rec.hasRecommendation),
+          coberturaAplicada: Boolean(rec.hasRecommendation),
+          gessoAplicado: false
+        };
+      }
+      const st = plot.soilStatus;
+
+      const calcDose = Number(rec.calcario_tha || 0);
+      const gessoDose = Number(rec.gesso_tha || 0);
+      const npkDose = Number(rec.npk_15_15_15_kgha || 0);
+      const kclDose = Number(rec.kcl_kgha || 0);
+      const ureiaDose = Number(rec.ureia_kgha || 0);
+      const boroDose = Number(rec.boro_lha || 0);
+
+      const calcTotalT = (rec.calcario_real_t ? Number(rec.calcario_real_t) : area * calcDose).toFixed(1).replace('.', ',');
+      const gessoTotalT = (area * gessoDose).toFixed(1).replace('.', ',');
+      const npkTotalKg = Math.round(area * npkDose);
+      const npkSacos = Math.ceil(npkTotalKg / 50);
+      const kclTotalKg = Math.round(area * kclDose);
+      const kclSacos = Math.ceil(kclTotalKg / 50);
+      const ureiaTotalKg = Math.round(area * ureiaDose);
+      const ureiaSacos = Math.ceil(ureiaTotalKg / 50);
+      const boroTotalL = (area * boroDose).toFixed(1).replace('.', ',');
+
+      if (!rec.hasRecommendation && calcDose === 0 && npkDose === 0) {
+        box.className = 'bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2';
+        box.innerHTML = `
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-600">Solo & Adubação (Farmer's 2026)</span>
+            <button type="button" id="btnApplyStandardFarms" class="text-[11px] font-bold bg-agro-900 hover:bg-agro-800 text-white px-2.5 py-1 rounded-lg cursor-pointer shrink-0">
+              + Vincular Receituário
+            </button>
+          </div>
+          <p class="text-[11px] text-slate-500">Este talhão (${formatHa(area)}) não está nas 6 fichas impressas da Farmer's Consultoria. Clique acima se quiser aplicar o receituário padrão da fazenda (Calcário + 15-15-15 + KCl + Ureia + Gesso 2027).</p>
+        `;
+        const btnApply = document.getElementById('btnApplyStandardFarms');
+        if (btnApply) {
+          btnApply.addEventListener('click', () => {
+            plot.soilRec = {
+              hasRecommendation: true,
+              matchStatus: 'manual',
+              ficha: 'Receituário Padrão Fazenda (2026)',
+              calcario_tha: 1.8,
+              calcario_real_t: Number((area * 1.8).toFixed(1)),
+              calcario_nota: '1,8 t/ha dolomítico (padrão fazenda)',
+              gesso_tha: 1.5,
+              gesso_nota: '1,5 t/ha programado para 2027 (+1 ano)',
+              npk_15_15_15_kgha: 280,
+              kcl_kgha: 80,
+              ureia_kgha: 100,
+              boro_lha: 1.3,
+              obs_tecnica: 'Receituário vinculado manualmente.'
+            };
+            plot.soilStatus = {
+              calcarioAplicado: true,
+              boroAplicado: true,
+              baseAplicada: true,
+              coberturaAplicada: true,
+              gessoAplicado: false
+            };
+            saveStateToStorage();
+            renderSoilRecommendation(plot);
+            showToast('Receituário vinculado ao talhão!', 'success');
+          });
+        }
+        return;
+      }
+
+      const reviewBadge = rec.matchStatus === 'revisar'
+        ? '<span class="inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-bold bg-amber-200 text-amber-950">Confirmar vínculo KML</span>'
+        : '<span class="inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-bold bg-emerald-200 text-emerald-950">Ficha Vinculada</span>';
+
+      box.className = 'bg-emerald-50/70 border border-emerald-300 rounded-xl p-3 space-y-2.5';
+      box.innerHTML = `
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <span class="text-[10px] font-extrabold uppercase tracking-wider text-agro-900">Farmer's Consultoria</span>
+              ${reviewBadge}
+            </div>
+            <h4 class="text-xs font-bold text-slate-900 mt-0.5">${escapeHtml(rec.ficha || 'Recomendação 2026')}</h4>
+          </div>
+          <span class="text-[10px] font-mono font-bold bg-white text-slate-800 border border-slate-200 px-2 py-0.5 rounded-md shrink-0">
+            ${formatHa(area)}
+          </span>
+        </div>
+
+        <!-- BLOCO 1: REALIZADO EM 2026 -->
+        <div class="bg-white rounded-xl p-2.5 border border-emerald-200 space-y-1.5">
+          <div class="flex items-center justify-between">
+            <span class="text-[10px] font-extrabold uppercase tracking-wider text-emerald-800">✔ Realizado na Safra 2026</span>
+            <span class="text-[10px] font-semibold text-emerald-700">Aplicado</span>
+          </div>
+          <div class="grid grid-cols-2 gap-1.5 text-[11px]">
+            <div class="bg-emerald-50/60 rounded-lg p-1.5 border border-emerald-100">
+              <span class="text-[10px] text-slate-500 block">Calcário Dolomítico</span>
+              <span class="font-mono font-extrabold text-slate-900">${calcDose.toFixed(1).replace('.', ',')} t/ha (${calcTotalT} t)</span>
+            </div>
+            <div class="bg-emerald-50/60 rounded-lg p-1.5 border border-emerald-100">
+              <span class="text-[10px] text-slate-500 block">Dessecação Boro</span>
+              <span class="font-mono font-extrabold text-slate-900">${boroDose.toFixed(1).replace('.', ',')} L/ha (${boroTotalL} L)</span>
+            </div>
+            <div class="bg-emerald-50/60 rounded-lg p-1.5 border border-emerald-100">
+              <span class="text-[10px] text-slate-500 block">Base 15-15-15 (${npkDose} kg/ha)</span>
+              <span class="font-mono font-bold text-slate-900">${npkTotalKg.toLocaleString('pt-BR')} kg (${npkSacos} sc)</span>
+            </div>
+            <div class="bg-emerald-50/60 rounded-lg p-1.5 border border-emerald-100">
+              <span class="text-[10px] text-slate-500 block">Cobertura KCl + Ureia</span>
+              <span class="font-mono font-bold text-slate-900">${kclTotalKg} kg KCl • ${ureiaTotalKg} kg Ureia</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- BLOCO 2: PROGRAMADO PARA 2027 (+1 ANO) -->
+        <div class="bg-sky-50/90 rounded-xl p-2.5 border border-sky-200 flex items-center justify-between gap-2 text-[11px]">
+          <div>
+            <span class="text-[10px] font-extrabold uppercase tracking-wider text-sky-800 block">📅 Programado para 2027 (+1 Ano)</span>
+            <span class="font-bold text-slate-900">Gesso Agrícola: ${gessoDose.toFixed(1).replace('.', ',')} t/ha → <span class="font-mono text-sky-900">${gessoTotalT} t</span></span>
+            <span class="text-[10px] text-slate-600 block">${escapeHtml(rec.gesso_nota || '')}</span>
+          </div>
+          <label class="flex items-center gap-1.5 bg-white px-2.5 py-1.5 rounded-lg border border-sky-200 cursor-pointer shrink-0">
+            <input type="checkbox" data-soil-check="gessoAplicado" ${st.gessoAplicado ? 'checked' : ''} class="rounded text-sky-700" />
+            <span class="text-[10px] font-bold text-sky-900">${st.gessoAplicado ? 'Aplicado' : 'Pendente 2027'}</span>
+          </label>
+        </div>
+
+        ${rec.obs_tecnica ? `<p class="text-[11px] text-slate-700 bg-white/90 px-2.5 py-1.5 rounded-lg border border-slate-200">${escapeHtml(rec.obs_tecnica)}</p>` : ''}
+
+        <!-- Ajuste fino de status caso algum item de 2026 ainda esteja pendente -->
+        <details class="text-[11px] text-slate-600">
+          <summary class="cursor-pointer font-semibold text-slate-500 hover:text-slate-800">Editar status individual de aplicação (2026/2027)</summary>
+          <div class="grid grid-cols-2 gap-1.5 mt-1.5">
+            <label class="flex items-center gap-1.5 bg-white px-2 py-1 rounded border border-slate-200 cursor-pointer">
+              <input type="checkbox" data-soil-check="calcarioAplicado" ${st.calcarioAplicado ? 'checked' : ''} />
+              <span>Calcário 2026</span>
+            </label>
+            <label class="flex items-center gap-1.5 bg-white px-2 py-1 rounded border border-slate-200 cursor-pointer">
+              <input type="checkbox" data-soil-check="boroAplicado" ${st.boroAplicado ? 'checked' : ''} />
+              <span>Boro Dessecação</span>
+            </label>
+            <label class="flex items-center gap-1.5 bg-white px-2 py-1 rounded border border-slate-200 cursor-pointer">
+              <input type="checkbox" data-soil-check="baseAplicada" ${st.baseAplicada ? 'checked' : ''} />
+              <span>Base 15-15-15</span>
+            </label>
+            <label class="flex items-center gap-1.5 bg-white px-2 py-1 rounded border border-slate-200 cursor-pointer">
+              <input type="checkbox" data-soil-check="coberturaAplicada" ${st.coberturaAplicada ? 'checked' : ''} />
+              <span>KCl + Ureia</span>
+            </label>
+          </div>
+        </details>
+      `;
+
+      box.querySelectorAll('input[data-soil-check]').forEach(chk => {
+        chk.addEventListener('change', (e) => {
+          const field = e.target.dataset.soilCheck;
+          plot.soilStatus[field] = e.target.checked;
+          saveStateToStorage();
+          renderSoilRecommendation(plot);
+          showToast('Status de aplicação atualizado!', 'success');
+        });
+      });
+    }
+
+    function openSoilSummaryModal() {
+      let mappedArea = 0;
+      let calcTotal = 0;
+      let gessoPendente2027 = 0;
+      let npkTotal = 0;
+      let kclTotal = 0;
+      let ureiaTotal = 0;
+      let boroTotal = 0;
+      let countMapped = 0;
+
+      appState.plots.forEach(p => {
+        const rec = p.soilRec;
+        if (rec && rec.hasRecommendation) {
+          countMapped++;
+          const a = p.areaHa || 0;
+          mappedArea += a;
+          calcTotal += rec.calcario_real_t ? Number(rec.calcario_real_t) : (a * (rec.calcario_tha || 0));
+          if (!p.soilStatus || !p.soilStatus.gessoAplicado) {
+            gessoPendente2027 += a * (rec.gesso_tha || 0);
+          }
+          npkTotal += a * (rec.npk_15_15_15_kgha || 0);
+          kclTotal += a * (rec.kcl_kgha || 0);
+          ureiaTotal += a * (rec.ureia_kgha || 0);
+          boroTotal += a * (rec.boro_lha || 0);
+        }
+      });
+
+      const summaryText = `Talhões mapeados nas fichas Farmer's: ${countMapped} polígonos (${formatHa(mappedArea)}). ` +
+        `[REALIZADO 2026] Calcário Dolomítico: ${calcTotal.toFixed(1).replace('.', ',')} t • ` +
+        `Base 15-15-15: ${(npkTotal/1000).toFixed(2).replace('.', ',')} t (${Math.ceil(npkTotal/50)} sacos) • ` +
+        `KCl: ${(kclTotal/1000).toFixed(2).replace('.', ',')} t (${Math.ceil(kclTotal/50)} sacos) • ` +
+        `Ureia: ${(ureiaTotal/1000).toFixed(2).replace('.', ',')} t (${Math.ceil(ureiaTotal/50)} sacos) • ` +
+        `Evo Bor Solo: ${boroTotal.toFixed(1).replace('.', ',')} L. ` +
+        `[PROGRAMADO 2027 (+1 ANO)] Gesso Agrícola pendente: ${gessoPendente2027.toFixed(1).replace('.', ',')} t.`;
+
+      openCustomModal({
+        title: 'Realizado 2026 vs. Programado 2027',
+        subtitle: 'Consolidado Farmer\'s Consultoria (Pouso das Águias)',
+        body: summaryText,
+        actions: [
+          { label: 'Fechar', style: 'primary', onClick: closeCustomModal }
+        ]
+      });
+    }
+
+    function renderAgronomicAlert(plot) {
+      const box = document.getElementById('agronomicAlertBox');
+      const health = evaluateRotationHealth(plot, appState.selectedYear, appState.selectedMoment);
+
+      box.className = 'rounded-xl p-3 border text-xs leading-relaxed transition-all ';
+
+      if (health.level === 'danger') {
+        box.className += 'bg-red-50 border-red-300 text-red-900';
+        box.innerHTML = `
+          <div class="flex items-start gap-2">
+            <svg class="w-4 h-4 text-red-600 shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
+              <line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
+            </svg>
+            <div>
+              <p class="font-bold text-red-800">${escapeHtml(health.title)}</p>
+              <p class="mt-0.5 text-red-700">${escapeHtml(health.message)}</p>
+            </div>
+          </div>
+        `;
+      } else if (health.level === 'warning') {
+        box.className += 'bg-amber-50 border-amber-300 text-amber-950';
+        box.innerHTML = `
+          <div class="flex items-start gap-2">
+            <svg class="w-4 h-4 text-amber-600 shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+            </svg>
+            <div>
+              <p class="font-bold text-amber-900">${escapeHtml(health.title)}</p>
+              <p class="mt-0.5 text-amber-800">${escapeHtml(health.message)}</p>
+            </div>
+          </div>
+        `;
+      } else if (health.level === 'good') {
+        box.className += 'bg-emerald-50 border-emerald-300 text-emerald-950';
+        box.innerHTML = `
+          <div class="flex items-start gap-2">
+            <svg class="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/>
+            </svg>
+            <div>
+              <p class="font-bold text-emerald-900">${escapeHtml(health.title)}</p>
+              <p class="mt-0.5 text-emerald-800">${escapeHtml(health.message)}</p>
+            </div>
+          </div>
+        `;
+      } else {
+        box.className += 'bg-slate-50 border-slate-200 text-slate-700';
+        box.innerHTML = `
+          <p class="font-bold text-slate-800">${escapeHtml(health.title)}</p>
+          <p class="mt-0.5 text-slate-600">${escapeHtml(health.message)}</p>
+        `;
+      }
+    }
+
+    /**
+     * Renderiza a linha do tempo cronológica completa (passado, presente e futuro)
+     */
+    function renderRotationTimeline(plot) {
+      const list = document.getElementById('rotationTimelineList');
+      list.innerHTML = '';
+
+      // Coleta todas as chaves registradas no talhão + garante que o período selecionado apareça
+      const keysSet = new Set(Object.keys(plot.records || {}));
+      const activeKey = makePeriodKey(appState.selectedYear, appState.selectedMoment);
+      keysSet.add(activeKey);
+
+      // Ordena cronologicamente do mais recente/futuro para o mais antigo
+      const sortedEntries = Array.from(keysSet)
+        .map(key => {
+          const { year, moment } = parsePeriodKey(key);
+          return {
+            key,
+            year,
+            moment,
+            linearIdx: getSlotLinearIndex(year, moment),
+            record: getPlotPeriodRecord(plot, year, moment)
+          };
+        })
+        .filter(item => item.linearIdx !== -1)
+        .sort((a, b) => b.linearIdx - a.linearIdx);
+
+      const refYearIdx = AGRICULTURAL_YEARS.indexOf(CURRENT_YEAR_REF);
+
+      sortedEntries.forEach(entry => {
+        const crop = CROPS_CATALOG[entry.record.crop] || CROPS_CATALOG.pousio;
+        const momentObj = getMomentInfo(entry.moment);
+        const isCurrentSelected = entry.key === activeKey;
+        const entryYearIdx = AGRICULTURAL_YEARS.indexOf(entry.year);
+
+        let timeTag = '';
+        if (entryYearIdx < refYearIdx) {
+          timeTag = '<span class="text-[9px] font-bold uppercase px-1.5 py-0.2 rounded bg-amber-100 text-amber-800">Histórico</span>';
+        } else if (entryYearIdx === refYearIdx) {
+          timeTag = '<span class="text-[9px] font-bold uppercase px-1.5 py-0.2 rounded bg-emerald-100 text-emerald-800">2026/2027</span>';
+        } else {
+          timeTag = '<span class="text-[9px] font-bold uppercase px-1.5 py-0.2 rounded bg-sky-100 text-sky-800">Futuro</span>';
+        }
+
+        const item = document.createElement('div');
+        item.className = 'relative pb-1';
+        item.innerHTML = `
+          <span style="background:${crop.color}" class="w-3 h-3 rounded-full absolute -left-[23px] top-2.5 ring-4 ring-white border border-black/20"></span>
+          <div class="rounded-xl p-2.5 border transition flex items-start justify-between gap-2 ${
+            isCurrentSelected
+              ? 'bg-agro-50 border-agro-600 shadow-2xs'
+              : 'bg-white hover:bg-slate-50 border-slate-200'
+          }">
+            <button type="button" class="btn-jump-period text-left flex-1 min-w-0 cursor-pointer">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="text-[11px] font-extrabold font-mono text-slate-700">${entry.year} • ${momentObj.label}</span>
+                ${timeTag}
+                ${isCurrentSelected ? '<span class="text-[9px] font-extrabold text-agro-800 uppercase">• Editando</span>' : ''}
+              </div>
+              <p class="text-xs font-bold text-slate-900 mt-0.5">
+                ${crop.name}
+                ${entry.record.yieldResult ? `<span class="font-mono font-semibold text-emerald-700"> • ${escapeHtml(entry.record.yieldResult)}</span>` : ''}
+              </p>
+              ${entry.record.notes ? `<p class="text-[11px] text-slate-500 mt-0.5 line-clamp-2">${escapeHtml(entry.record.notes)}</p>` : ''}
+            </button>
+
+            ${
+              entry.record.isExplicit
+                ? `<button
+                    type="button"
+                    class="btn-clear-record opacity-60 hover:opacity-100 text-slate-400 hover:text-red-600 p-1 rounded transition cursor-pointer shrink-0"
+                    title="Limpar registro deste período"
+                  >
+                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+                    </svg>
+                  </button>`
+                : ''
+            }
+          </div>
+        `;
+
+        item.querySelector('.btn-jump-period').addEventListener('click', () => {
+          setActivePeriod(entry.year, entry.moment);
+        });
+
+        const delBtn = item.querySelector('.btn-clear-record');
+        if (delBtn) {
+          delBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            delete plot.records[entry.key];
+            saveStateToStorage();
+            selectPlot(plot.id, false);
+            showToast('Registro do período removido.', 'info');
+          });
+        }
+
+        list.appendChild(item);
+      });
+    }
+
+    /**
+     * =========================================================================
+     * 13. IMPORTADOR NATIVO DE ARQUIVO .KML (DOMPARSER)
+     * =========================================================================
+     */
+    function parseKmlContent(kmlText, fileName) {
+      const parser = new DOMParser();
+      const xmlDoc = parser.parseFromString(kmlText, 'text/xml');
+
+      const parserError = xmlDoc.querySelector('parsererror');
+      if (parserError) {
+        throw new Error('O arquivo selecionado não é um XML/KML válido.');
+      }
+
+      const docNameNode = xmlDoc.querySelector('Document > name') || xmlDoc.querySelector('Folder > name');
+      const extractedFarmName = docNameNode
+        ? docNameNode.textContent.trim()
+        : fileName.replace(/\.kml$/i, '');
+
+      const placemarks = Array.from(xmlDoc.getElementsByTagName('Placemark'));
+      const importedPlots = [];
+      let plotCounter = 1;
+
+      placemarks.forEach((pm) => {
+        const nameNode = pm.getElementsByTagName('name')[0];
+        const descNode = pm.getElementsByTagName('description')[0];
+
+        const rawName = nameNode && nameNode.textContent.trim()
+          ? nameNode.textContent.trim()
+          : `Talhão ${String(plotCounter).padStart(2, '0')}`;
+
+        const rawDesc = descNode ? stripHtmlTags(descNode.textContent).trim() : '';
+        const polygons = Array.from(pm.getElementsByTagName('Polygon'));
+
+        polygons.forEach((polyNode, polyIdx) => {
+          const outerBoundary = polyNode.getElementsByTagName('outerBoundaryIs')[0] || polyNode;
+          const linearRing = outerBoundary.getElementsByTagName('LinearRing')[0] || outerBoundary;
+          const coordsNode = linearRing.getElementsByTagName('coordinates')[0];
+
+          if (!coordsNode || !coordsNode.textContent) return;
+
+          const coordTuples = coordsNode.textContent
+            .trim()
+            .split(/\s+/)
+            .map(tuple => {
+              const parts = tuple.split(',');
+              if (parts.length < 2) return null;
+              const lon = parseFloat(parts[0]);
+              const lat = parseFloat(parts[1]);
+              if (Number.isNaN(lat) || Number.isNaN(lon)) return null;
+              return [lat, lon];
+            })
+            .filter(Boolean);
+
+          if (
+            coordTuples.length > 3 &&
+            coordTuples[0][0] === coordTuples[coordTuples.length - 1][0] &&
+            coordTuples[0][1] === coordTuples[coordTuples.length - 1][1]
+          ) {
+            coordTuples.pop();
+          }
+
+          if (coordTuples.length >= 3) {
+            const areaHa = calculatePolygonAreaHa(coordTuples);
+            const finalName = polygons.length > 1 ? `${rawName} (Parte ${polyIdx + 1})` : rawName;
+            const detectedCrop = detectCropFromText(`${finalName} ${rawDesc}`);
+
+            const initialRecords = {};
+            if (detectedCrop !== 'pousio' || rawDesc) {
+              initialRecords[makePeriodKey(appState.selectedYear, appState.selectedMoment)] = {
+                crop: detectedCrop,
+                stage: 'Planejado',
+                plantDate: '',
+                harvestDate: '',
+                yieldResult: '',
+                notes: rawDesc
+              };
+            }
+
+            importedPlots.push({
+              id: `plot-kml-${Date.now()}-${plotCounter}`,
+              name: finalName,
+              coordinates: coordTuples,
+              areaHa: areaHa,
+              records: initialRecords
+            });
+
+            plotCounter++;
+          }
+        });
+      });
+
+      if (importedPlots.length === 0) {
+        throw new Error('Nenhum polígono de talhão válido (<Polygon>) foi encontrado neste arquivo .KML.');
+      }
+
+      return {
+        farmName: extractedFarmName,
+        plots: importedPlots
+      };
+    }
+
+    function detectCropFromText(text) {
+      const lower = text.toLowerCase();
+      if (lower.includes('milheto')) return 'milheto';
+      if (lower.includes('milho')) return 'milho';
+      if (lower.includes('sorgo')) return 'sorgo';
+      if (lower.includes('braqui') || lower.includes('pastagem') || lower.includes('pasto')) return 'braquiaria';
+      return 'pousio';
+    }
+
+    function handleKmlFileSelection(file) {
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const result = parseKmlContent(e.target.result, file.name);
+          const totalImportedHa = result.plots.reduce((acc, p) => acc + p.areaHa, 0);
+
+          if (!appState.isDemo && appState.plots.length > 0) {
+            openCustomModal({
+              title: 'Importar Talhões do KML',
+              subtitle: `${result.plots.length} talhões encontrados (${formatHa(totalImportedHa)})`,
+              body: `Deseja substituir os ${appState.plots.length} talhões atuais da propriedade ou adicionar estes novos polígonos ao mapa existente?`,
+              actions: [
+                { label: 'Cancelar', style: 'secondary', onClick: closeCustomModal },
+                {
+                  label: 'Adicionar aos Atuais',
+                  style: 'emerald',
+                  onClick: () => {
+                    appState.plots = [...appState.plots, ...result.plots];
+                    appState.selectedPlotId = null;
+                    appState.activeCropFilter = null;
+                    saveStateToStorage();
+                    refreshAllViews(true);
+                    closeCustomModal();
+                    showToast(`${result.plots.length} talhões adicionados (${formatHa(totalImportedHa)})!`, 'success');
+                  }
+                },
+                {
+                  label: 'Substituir Fazenda',
+                  style: 'primary',
+                  onClick: () => {
+                    applyImportedFarm(result, totalImportedHa);
+                    closeCustomModal();
+                  }
+                }
+              ]
+            });
+          } else {
+            applyImportedFarm(result, totalImportedHa);
+          }
+        } catch (err) {
+          showToast(err.message || 'Falha ao ler arquivo KML.', 'error');
+        }
+      };
+
+      reader.onerror = () => {
+        showToast('Erro de leitura do arquivo no navegador.', 'error');
+      };
+
+      reader.readAsText(file, 'UTF-8');
+    }
+
+    function applyImportedFarm(result, totalImportedHa) {
+      appState.farmName = result.farmName || 'Minha Propriedade Rural';
+      appState.isDemo = false;
+      appState.plots = result.plots;
+      appState.selectedPlotId = null;
+      appState.activeCropFilter = null;
+
+      document.getElementById('farmNameInput').value = appState.farmName;
+      document.getElementById('demoBadge').classList.add('hidden');
+
+      saveStateToStorage();
+      refreshAllViews(true);
+      showToast(`KML importado: ${result.plots.length} talhões (${formatHa(totalImportedHa)})!`, 'success');
+    }
+
+    /**
+     * =========================================================================
+     * 14. EXPORTAÇÃO DE KML COLORIDO E RELATÓRIO CSV MULTI-MOMENTO
+     * =========================================================================
+     */
+    function hexToKmlColor(hex, alphaHex = '85') {
+      const clean = hex.replace('#', '');
+      if (clean.length !== 6) return `${alphaHex}16a34a`;
+      const r = clean.substring(0, 2);
+      const g = clean.substring(2, 4);
+      const b = clean.substring(4, 6);
+      return `${alphaHex}${b}${g}${r}`.toLowerCase();
+    }
+
+    function exportColoredKml() {
+      if (appState.plots.length === 0) {
+        showToast('Não há talhões para exportar.', 'error');
+        return;
+      }
+
+      const activeMomentObj = getMomentInfo(appState.selectedMoment);
+
+      const stylesXml = Object.values(CROPS_CATALOG)
+        .map(crop => {
+          const fillKml = hexToKmlColor(crop.color, '85');
+          const lineKml = hexToKmlColor(crop.color, 'ff');
+          return `
+    <Style id="style_${crop.id}">
+      <LineStyle>
+        <color>${lineKml}</color>
+        <width>2.5</width>
+      </LineStyle>
+      <PolyStyle>
+        <color>${fillKml}</color>
+        <fill>1</fill>
+        <outline>1</outline>
+      </PolyStyle>
+    </Style>`;
+        })
+        .join('\n');
+
+      const placemarksXml = appState.plots
+        .map(plot => {
+          const activeRec = getPlotPeriodRecord(plot, appState.selectedYear, appState.selectedMoment);
+          const crop = CROPS_CATALOG[activeRec.crop] || CROPS_CATALOG.pousio;
+          const health = evaluateRotationHealth(plot, appState.selectedYear, appState.selectedMoment);
+
+          // Os 3 momentos do ano selecionado
+          const safraRec = getPlotPeriodRecord(plot, appState.selectedYear, 'safra');
+          const safrinhaRec = getPlotPeriodRecord(plot, appState.selectedYear, 'safrinha');
+          const entressafraRec = getPlotPeriodRecord(plot, appState.selectedYear, 'entressafra');
+
+          const closedCoords = [...plot.coordinates, plot.coordinates[0]];
+          const coordString = closedCoords.map(c => `${c[1]},${c[0]},0`).join(' ');
+
+          // Histórico cronológico completo
+          const allKeys = Object.keys(plot.records || {})
+            .map(k => ({ key: k, ...parsePeriodKey(k), idx: getSlotLinearIndex(...Object.values(parsePeriodKey(k))) }))
+            .filter(item => item.idx !== -1)
+            .sort((a, b) => b.idx - a.idx);
+
+          const historyHtml = allKeys.length > 0
+            ? allKeys
+                .map(item => {
+                  const r = plot.records[item.key];
+                  const hc = CROPS_CATALOG[r.crop] || CROPS_CATALOG.pousio;
+                  const mLabel = getMomentInfo(item.moment).label;
+                  return `<li><b>${escapeXml(item.year)} (${escapeXml(mLabel)}):</b> ${escapeXml(hc.shortName)} ${r.yieldResult ? `• ${escapeXml(r.yieldResult)}` : ''} ${r.notes ? `(${escapeXml(r.notes)})` : ''}</li>`;
+                })
+                .join('')
+            : '<li>Sem registros cadastrados</li>';
+
+          const descriptionCdata = `
+            <div style="font-family:Arial,sans-serif;min-width:260px;">
+              <h3 style="margin:0 0 6px 0;color:#14532d;">${escapeXml(plot.name)}</h3>
+              <p style="margin:3px 0;"><b>Período Visualizado:</b> ${escapeXml(appState.selectedYear)} • ${escapeXml(activeMomentObj.label)}</p>
+              <p style="margin:3px 0;"><b>Cultura no Período:</b> ${escapeXml(crop.name)}</p>
+              <p style="margin:3px 0;"><b>Área Mapeada:</b> ${formatHa(plot.areaHa)}</p>
+              <p style="margin:3px 0;"><b>Estágio:</b> ${escapeXml(activeRec.stage || '-')} ${activeRec.yieldResult ? `| <b>Resultado:</b> ${escapeXml(activeRec.yieldResult)}` : ''}</p>
+              <p style="margin:6px 0;padding:6px;background:#f1f5f9;border-radius:4px;"><b>Parecer Rotação:</b> ${escapeXml(health.title)}</p>
+              <p style="margin:6px 0 2px 0;"><b>Ciclo Completo (${escapeXml(appState.selectedYear)}):</b></p>
+              <ul style="margin:0 0 6px 0;padding-left:16px;">
+                <li><b>Safra:</b> ${escapeXml((CROPS_CATALOG[safraRec.crop] || CROPS_CATALOG.pousio).shortName)}</li>
+                <li><b>Safrinha:</b> ${escapeXml((CROPS_CATALOG[safrinhaRec.crop] || CROPS_CATALOG.pousio).shortName)}</li>
+                <li><b>Entressafra:</b> ${escapeXml((CROPS_CATALOG[entressafraRec.crop] || CROPS_CATALOG.pousio).shortName)}</li>
+              </ul>
+              <p style="margin:6px 0 2px 0;"><b>Linha do Tempo Cronológica:</b></p>
+              <ul style="margin:0;padding-left:16px;">${historyHtml}</ul>
+            </div>
+          `;
+
+          return `
+    <Placemark>
+      <name>${escapeXml(plot.name)} (${escapeXml(crop.shortName)} - ${formatHa(plot.areaHa)})</name>
+      <styleUrl>#style_${crop.id}</styleUrl>
+      <description><![CDATA[${descriptionCdata}]]></description>
+      <Polygon>
+        <tessellate>1</tessellate>
+        <outerBoundaryIs>
+          <LinearRing>
+            <coordinates>${coordString}</coordinates>
+          </LinearRing>
+        </outerBoundaryIs>
+      </Polygon>
+    </Placemark>`;
+        })
+        .join('\n');
+
+      const fullKml = `<?xml version="1.0" encoding="UTF-8"?>
+<kml xmlns="http://www.opengis.net/kml/2.2">
+  <Document>
+    <name>${escapeXml(appState.farmName)} (${escapeXml(appState.selectedYear)} - ${escapeXml(activeMomentObj.label)})</name>
+    <description>Mapa de Rotação de Culturas gerado pelo AgroRotação GIS</description>
+${stylesXml}
+${placemarksXml}
+  </Document>
+</kml>`;
+
+      const safeFileName = `${slugify(appState.farmName || 'fazenda')}-${appState.selectedYear.replace('/', '-')}-${appState.selectedMoment}.kml`;
+      downloadFile(fullKml, safeFileName, 'application/vnd.google-earth.kml+xml;charset=utf-8');
+      showToast(`KML colorido (${appState.selectedYear} • ${activeMomentObj.label}) exportado!`, 'success');
+    }
+
+    function exportCsvReport() {
+      if (appState.plots.length === 0) {
+        showToast('Não há talhões para exportar.', 'error');
+        return;
+      }
+
+      const activeMomentObj = getMomentInfo(appState.selectedMoment);
+
+      const headers = [
+        'Propriedade',
+        'Ano Agrícola',
+        'Época Ativa',
+        'Talhão',
+        'Área (ha)',
+        'Cultura na Época Ativa',
+        'Estágio/Status',
+        'Produtividade/Resultado',
+        'Data Plantio',
+        'Previsão Colheita',
+        'Safra (1º Momento)',
+        'Safrinha (2º Momento)',
+        'Entressafra (3º Momento)',
+        'Parecer de Rotação',
+        'Observações'
+      ];
+
+      const rows = appState.plots.map(plot => {
+        const rec = getPlotPeriodRecord(plot, appState.selectedYear, appState.selectedMoment);
+        const crop = CROPS_CATALOG[rec.crop] || CROPS_CATALOG.pousio;
+        const health = evaluateRotationHealth(plot, appState.selectedYear, appState.selectedMoment);
+
+        const safraCrop = (CROPS_CATALOG[getPlotPeriodRecord(plot, appState.selectedYear, 'safra').crop] || CROPS_CATALOG.pousio).shortName;
+        const safrinhaCrop = (CROPS_CATALOG[getPlotPeriodRecord(plot, appState.selectedYear, 'safrinha').crop] || CROPS_CATALOG.pousio).shortName;
+        const entressafraCrop = (CROPS_CATALOG[getPlotPeriodRecord(plot, appState.selectedYear, 'entressafra').crop] || CROPS_CATALOG.pousio).shortName;
+
+        return [
+          appState.farmName,
+          appState.selectedYear,
+          activeMomentObj.label,
+          plot.name,
+          plot.areaHa.toFixed(2).replace('.', ','),
+          crop.name,
+          rec.stage || '',
+          rec.yieldResult || '',
+          rec.plantDate || '',
+          rec.harvestDate || '',
+          safraCrop,
+          safrinhaCrop,
+          entressafraCrop,
+          health.title,
+          (rec.notes || '').replace(/[\r\n]+/g, ' ')
+        ].map(val => `"${String(val).replace(/"/g, '""')}"`).join(';');
+      });
+
+      const csvContent = '\uFEFF' + [headers.join(';'), ...rows].join('\n');
+      const safeFileName = `${slugify(appState.farmName || 'relatorio')}-${appState.selectedYear.replace('/', '-')}-${appState.selectedMoment}.csv`;
+      downloadFile(csvContent, safeFileName, 'text/csv;charset=utf-8;');
+      showToast('Relatório CSV exportado com sucesso!', 'success');
+    }
+
+    function downloadFile(content, filename, mimeType) {
+      const blob = new Blob([content], { type: mimeType });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    /**
+     * =========================================================================
+     * 15. UTILITÁRIOS DE UI (MODAL CUSTOMIZADO, TOASTS, MOBILE TABS, HELPERS)
+     * =========================================================================
+     */
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      const toast = document.createElement('div');
+
+      const colors = {
+        success: 'bg-agro-900 border-emerald-400/50 text-white',
+        error: 'bg-red-900 border-red-400/50 text-white',
+        info: 'bg-slate-900 border-slate-600 text-white'
+      };
+
+      toast.className = `${colors[type] || colors.info} border px-4 py-2.5 rounded-xl shadow-xl text-xs font-semibold flex items-center gap-2 pointer-events-auto transition-all duration-300`;
+      toast.innerHTML = `
+        <span class="w-2 h-2 rounded-full ${type === 'success' ? 'bg-emerald-400' : type === 'error' ? 'bg-red-400' : 'bg-amber-400'} shrink-0"></span>
+        <span>${escapeHtml(message)}</span>
+      `;
+
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(8px)';
+        setTimeout(() => toast.remove(), 300);
+      }, 3600);
+    }
+
+    function openCustomModal({ title, subtitle, body, actions }) {
+      const backdrop = document.getElementById('customModalBackdrop');
+      document.getElementById('modalTitle').textContent = title;
+      document.getElementById('modalSubtitle').textContent = subtitle || '';
+      document.getElementById('modalBody').textContent = body;
+
+      const actionsDiv = document.getElementById('modalActions');
+      actionsDiv.innerHTML = '';
+
+      actions.forEach(act => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = act.label;
+
+        if (act.style === 'primary') {
+          btn.className = 'px-3.5 py-2 rounded-xl text-xs font-bold bg-agro-900 hover:bg-agro-800 text-white shadow-xs cursor-pointer';
+        } else if (act.style === 'emerald') {
+          btn.className = 'px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-xs cursor-pointer';
+        } else {
+          btn.className = 'px-3.5 py-2 rounded-xl text-xs font-semibold bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 cursor-pointer';
+        }
+
+        btn.addEventListener('click', act.onClick);
+        actionsDiv.appendChild(btn);
+      });
+
+      backdrop.classList.remove('hidden');
+    }
+
+    function closeCustomModal() {
+      document.getElementById('customModalBackdrop').classList.add('hidden');
+    }
+
+    function switchMobileTab(tab) {
+      const sidebar = document.getElementById('sidebarContainer');
+      const mapWrapper = document.getElementById('mapWrapper');
+      const btnMap = document.getElementById('mobileTabMap');
+      const btnPanel = document.getElementById('mobileTabPanel');
+
+      if (tab === 'panel') {
+        sidebar.classList.remove('hidden');
+        sidebar.classList.add('flex');
+        mapWrapper.classList.add('hidden');
+
+        btnPanel.classList.add('bg-white', 'text-agro-900', 'shadow-sm', 'font-bold');
+        btnPanel.classList.remove('text-slate-600');
+        btnMap.classList.remove('bg-white', 'text-agro-900', 'shadow-sm', 'font-bold');
+        btnMap.classList.add('text-slate-600');
+      } else {
+        sidebar.classList.add('hidden');
+        sidebar.classList.remove('flex');
+        mapWrapper.classList.remove('hidden');
+
+        btnMap.classList.add('bg-white', 'text-agro-900', 'shadow-sm', 'font-bold');
+        btnMap.classList.remove('text-slate-600');
+        btnPanel.classList.remove('bg-white', 'text-agro-900', 'shadow-sm', 'font-bold');
+        btnPanel.classList.add('text-slate-600');
+
+        setTimeout(() => map && map.invalidateSize(), 60);
+      }
+    }
+
+    function renderFloatingLegend() {
+      const container = document.getElementById('floatingMapLegend');
+      if (!container) return;
+      container.innerHTML = Object.values(CROPS_CATALOG)
+        .map(
+          c => `
+          <div class="flex items-center gap-2">
+            <span style="background:${c.color}" class="w-2.5 h-2.5 rounded-xs shrink-0 border border-white/40"></span>
+            <span class="truncate text-slate-100">${c.shortName}</span>
+          </div>
+        `
+        )
+        .join('');
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function escapeXml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&apos;');
+    }
+
+    function stripHtmlTags(html) {
+      const tmp = document.createElement('div');
+      tmp.innerHTML = html;
+      return tmp.textContent || tmp.innerText || '';
+    }
+
+    function slugify(text) {
+      return text
+        .toString()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/(^-|-$)+/g, '');
+    }
+
+    function refreshAllViews(fitBounds = false) {
+      document.getElementById('farmNameInput').value = appState.farmName;
+      const demoBadge = document.getElementById('demoBadge');
+      if (appState.isDemo) {
+        demoBadge.classList.remove('hidden');
+      } else {
+        demoBadge.classList.add('hidden');
+      }
+
+      renderTemporalBar();
+
+      if (appState.selectedPlotId) {
+        selectPlot(appState.selectedPlotId, fitBounds);
+      } else {
+        selectPlot(null, false);
+        if (fitBounds) fitFarmBounds();
+      }
+    }
+
+    /**
+     * =========================================================================
+     * 16. EVENT LISTENERS E INICIALIZAÇÃO DA APLICAÇÃO
+     * =========================================================================
+     */
+    function bindEventListeners() {
+      // Botão Importar KML
+      const fileInput = document.getElementById('kmlFileInput');
+      document.getElementById('btnImportKml').addEventListener('click', () => {
+        fileInput.value = '';
+        fileInput.click();
+      });
+
+      fileInput.addEventListener('change', (e) => {
+        if (e.target.files && e.target.files[0]) {
+          handleKmlFileSelection(e.target.files[0]);
+        }
+      });
+
+      // Drag & Drop de arquivo .KML na janela
+      const dropOverlay = document.getElementById('kmlDropOverlay');
+      let dragCounter = 0;
+
+      window.addEventListener('dragenter', (e) => {
+        e.preventDefault();
+        dragCounter++;
+        dropOverlay.classList.remove('hidden');
+      });
+
+      window.addEventListener('dragleave', (e) => {
+        e.preventDefault();
+        dragCounter--;
+        if (dragCounter <= 0) {
+          dragCounter = 0;
+          dropOverlay.classList.add('hidden');
+        }
+      });
+
+      window.addEventListener('dragover', (e) => e.preventDefault());
+
+      window.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dragCounter = 0;
+        dropOverlay.classList.add('hidden');
+        if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+          handleKmlFileSelection(e.dataTransfer.files[0]);
+        }
+      });
+
+      // Edição do Nome da Fazenda
+      document.getElementById('farmNameInput').addEventListener('input', (e) => {
+        appState.farmName = e.target.value;
+        saveStateToStorage();
+      });
+
+      // Navegação Temporal (Ano Agrícola + 3 Momentos + Copiar Período Anterior)
+      document.getElementById('yearSelector').addEventListener('change', (e) => {
+        setActivePeriod(e.target.value, appState.selectedMoment);
+      });
+
+      document.getElementById('btnPrevYear').addEventListener('click', () => {
+        const idx = AGRICULTURAL_YEARS.indexOf(appState.selectedYear);
+        if (idx > 0) setActivePeriod(AGRICULTURAL_YEARS[idx - 1], appState.selectedMoment);
+      });
+
+      document.getElementById('btnNextYear').addEventListener('click', () => {
+        const idx = AGRICULTURAL_YEARS.indexOf(appState.selectedYear);
+        if (idx < AGRICULTURAL_YEARS.length - 1) setActivePeriod(AGRICULTURAL_YEARS[idx + 1], appState.selectedMoment);
+      });
+
+      document.querySelectorAll('.moment-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          setActivePeriod(appState.selectedYear, btn.dataset.moment);
+        });
+      });
+
+      document.getElementById('btnCopyPreviousPeriod').addEventListener('click', handleCopyPreviousPeriod);
+      const btnSoil = document.getElementById('btnSoilSummaryModal');
+      if (btnSoil) btnSoil.addEventListener('click', openSoilSummaryModal);
+
+      // Exportações (Desktop + Dropdown Mobile)
+      document.getElementById('btnExportKml').addEventListener('click', exportColoredKml);
+      document.getElementById('menuExportKml').addEventListener('click', () => {
+        document.getElementById('moreMenuDropdown').classList.add('hidden');
+        exportColoredKml();
+      });
+
+      document.getElementById('btnExportCsv').addEventListener('click', exportCsvReport);
+      document.getElementById('menuExportCsv').addEventListener('click', () => {
+        document.getElementById('moreMenuDropdown').classList.add('hidden');
+        exportCsvReport();
+      });
+
+      // Dropdown Mais Opções
+      const btnMore = document.getElementById('btnMoreMenu');
+      const dropdown = document.getElementById('moreMenuDropdown');
+      btnMore.addEventListener('click', (e) => {
+        e.stopPropagation();
+        dropdown.classList.toggle('hidden');
+      });
+      document.addEventListener('click', () => dropdown.classList.add('hidden'));
+
+      // Restaurar Fazenda Demonstração
+      document.getElementById('menuLoadDemo').addEventListener('click', () => {
+        dropdown.classList.add('hidden');
+        openCustomModal({
+          title: 'Recarregar Dados Originais da Fazenda',
+          subtitle: 'Pouso das Águias — 27 talhões + Farmer\'s 2026',
+          body: 'Isso recarregará os 27 talhões originais da Pouso das Águias com o planejamento do CSV e as recomendações da Farmer\'s Consultoria. Deseja continuar?',
+          actions: [
+            { label: 'Cancelar', style: 'secondary', onClick: closeCustomModal },
+            {
+              label: 'Restaurar Demo',
+              style: 'primary',
+              onClick: () => {
+                const demo = createDemoFarmData();
+                appState.farmName = demo.farmName;
+                appState.isDemo = true;
+                appState.plots = demo.plots;
+                appState.selectedYear = CURRENT_YEAR_REF;
+                appState.selectedMoment = 'safra';
+                appState.selectedPlotId = null;
+                appState.activeCropFilter = null;
+                saveStateToStorage();
+                refreshAllViews(true);
+                closeCustomModal();
+                showToast('Fazenda Demonstração restaurada!', 'success');
+              }
+            }
+          ]
+        });
+      });
+
+      // Controles do Mapa
+      document.querySelectorAll('.basemap-btn').forEach(btn => {
+        btn.addEventListener('click', () => setBasemap(btn.dataset.basemap));
+      });
+
+      document.getElementById('btnToggleLabels').addEventListener('click', () => {
+        appState.showLabels = !appState.showLabels;
+        const dot = document.getElementById('labelToggleDot');
+        if (appState.showLabels) {
+          dot.classList.remove('bg-slate-400');
+          dot.classList.add('bg-emerald-500');
+        } else {
+          dot.classList.remove('bg-emerald-500');
+          dot.classList.add('bg-slate-400');
+        }
+        renderMapPlots(false);
+      });
+
+      document.getElementById('btnFitBounds').addEventListener('click', fitFarmBounds);
+
+      // Filtros e Busca no Dashboard
+      document.getElementById('searchPlotInput').addEventListener('input', (e) => {
+        appState.searchQuery = e.target.value;
+        renderPlotsList();
+      });
+
+      document.getElementById('btnClearCropFilter').addEventListener('click', () => {
+        appState.activeCropFilter = null;
+        renderDashboard();
+        renderMapPlots(false);
+      });
+
+      document.getElementById('btnBannerClearFilter').addEventListener('click', () => {
+        appState.activeCropFilter = null;
+        renderDashboard();
+        renderMapPlots(false);
+      });
+
+      // Navegação e Edição no Painel de Detalhe do Talhão
+      document.getElementById('btnBackToDashboard').addEventListener('click', () => selectPlot(null));
+
+      document.getElementById('btnPrevPlot').addEventListener('click', () => {
+        const idx = appState.plots.findIndex(p => p.id === appState.selectedPlotId);
+        if (idx === -1) return;
+        const prevIdx = (idx - 1 + appState.plots.length) % appState.plots.length;
+        selectPlot(appState.plots[prevIdx].id, true);
+      });
+
+      document.getElementById('btnNextPlot').addEventListener('click', () => {
+        const idx = appState.plots.findIndex(p => p.id === appState.selectedPlotId);
+        if (idx === -1) return;
+        const nextIdx = (idx + 1) % appState.plots.length;
+        selectPlot(appState.plots[nextIdx].id, true);
+      });
+
+      document.getElementById('btnZoomToPlot').addEventListener('click', () => {
+        if (appState.selectedPlotId && plotPolygonRefs[appState.selectedPlotId]) {
+          map.fitBounds(plotPolygonRefs[appState.selectedPlotId].getBounds(), {
+            padding: [70, 70],
+            maxZoom: 16
+          });
+          if (window.innerWidth < 768) switchMobileTab('map');
+        }
+      });
+
+      // Nome do talhão (propriedade global do polígono)
+      document.getElementById('editPlotName').addEventListener('input', (e) => {
+        const plot = appState.plots.find(p => p.id === appState.selectedPlotId);
+        if (!plot) return;
+        plot.name = e.target.value;
+        saveStateToStorage();
+        renderMapPlots(false);
+      });
+
+      // Campos específicos do período (Ano Agrícola, Momento)
+      const bindPeriodRecordField = (elementId, fieldName, updateTimeline = false) => {
+        document.getElementById(elementId).addEventListener('input', (e) => {
+          const plot = appState.plots.find(p => p.id === appState.selectedPlotId);
+          if (!plot) return;
+          const mutableRec = ensureMutablePeriodRecord(plot, appState.selectedYear, appState.selectedMoment);
+          mutableRec[fieldName] = e.target.value;
+          saveStateToStorage();
+          if (updateTimeline) renderRotationTimeline(plot);
+        });
+      };
+
+      bindPeriodRecordField('editPlotStage', 'stage', true);
+      bindPeriodRecordField('editPlotYield', 'yieldResult', true);
+      bindPeriodRecordField('editPlotPlantDate', 'plantDate', false);
+      bindPeriodRecordField('editPlotHarvestDate', 'harvestDate', false);
+      bindPeriodRecordField('editPlotNotes', 'notes', true);
+
+      // Abas Mobile
+      document.getElementById('mobileTabMap').addEventListener('click', () => switchMobileTab('map'));
+      document.getElementById('mobileTabPanel').addEventListener('click', () => switchMobileTab('panel'));
+    }
+
+    // Inicialização ao carregar o DOM
+    window.addEventListener('DOMContentLoaded', () => {
+      initMap();
+      initTemporalControls();
+      renderFloatingLegend();
+      bindEventListeners();
+
+      const savedData = loadStateFromStorage();
+      if (savedData) {
+        appState.farmName = savedData.farmName;
+        appState.isDemo = Boolean(savedData.isDemo);
+        appState.selectedYear = AGRICULTURAL_YEARS.includes(savedData.selectedYear) ? savedData.selectedYear : CURRENT_YEAR_REF;
+        appState.selectedMoment = MOMENTS_CATALOG.some(m => m.id === savedData.selectedMoment) ? savedData.selectedMoment : 'safra';
+        appState.plots = savedData.plots;
+      } else {
+        const demo = createDemoFarmData();
+        appState.farmName = demo.farmName;
+        appState.isDemo = true;
+        appState.selectedYear = CURRENT_YEAR_REF;
+        appState.selectedMoment = 'safra';
+        appState.plots = demo.plots;
+        saveStateToStorage();
+      }
+
+      refreshAllViews(true);
+    });
+  </script>
+</body>
+</html>

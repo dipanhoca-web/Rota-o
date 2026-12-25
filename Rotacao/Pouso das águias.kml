@@ -1,0 +1,538 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kml xmlns="http://www.opengis.net/kml/2.2" xmlns:gx="http://www.google.com/kml/ext/2.2" xmlns:kml="http://www.opengis.net/kml/2.2" xmlns:atom="http://www.w3.org/2005/Atom">
+<Document>
+	<name>Pouso das águias.kml</name>
+	<open>1</open>
+	<atom:link rel="app" href="https://www.google.com/earth/about/versions/#earth-pro" title="Google Earth Pro 7.3.7.1327"></atom:link>
+	<StyleMap id="m_ylw-pushpin">
+		<Pair>
+			<key>normal</key>
+			<styleUrl>#s_ylw-pushpin0</styleUrl>
+		</Pair>
+		<Pair>
+			<key>highlight</key>
+			<styleUrl>#s_ylw-pushpin_hl1</styleUrl>
+		</Pair>
+	</StyleMap>
+	<StyleMap id="m_ylw-pushpin0">
+		<Pair>
+			<key>normal</key>
+			<styleUrl>#s_ylw-pushpin</styleUrl>
+		</Pair>
+		<Pair>
+			<key>highlight</key>
+			<styleUrl>#s_ylw-pushpin_hl0</styleUrl>
+		</Pair>
+	</StyleMap>
+	<StyleMap id="m_ylw-pushpin00">
+		<Pair>
+			<key>normal</key>
+			<styleUrl>#s_ylw-pushpin00</styleUrl>
+		</Pair>
+		<Pair>
+			<key>highlight</key>
+			<styleUrl>#s_ylw-pushpin_hl</styleUrl>
+		</Pair>
+	</StyleMap>
+	<StyleMap id="msn_ylw-pushpin0">
+		<Pair>
+			<key>normal</key>
+			<styleUrl>#sn_ylw-pushpin</styleUrl>
+		</Pair>
+		<Pair>
+			<key>highlight</key>
+			<styleUrl>#sh_ylw-pushpin</styleUrl>
+		</Pair>
+	</StyleMap>
+	<Style id="s_ylw-pushpin">
+		<IconStyle>
+			<scale>1.1</scale>
+			<Icon>
+				<href>http://maps.google.com/mapfiles/kml/pushpin/ylw-pushpin.png</href>
+			</Icon>
+			<hotSpot x="20" y="2" xunits="pixels" yunits="pixels"/>
+		</IconStyle>
+	</Style>
+	<Style id="s_ylw-pushpin0">
+		<IconStyle>
+			<scale>1.1</scale>
+			<Icon>
+				<href>http://maps.google.com/mapfiles/kml/pushpin/ylw-pushpin.png</href>
+			</Icon>
+			<hotSpot x="20" y="2" xunits="pixels" yunits="pixels"/>
+		</IconStyle>
+	</Style>
+	<Style id="s_ylw-pushpin00">
+		<IconStyle>
+			<scale>1.1</scale>
+			<Icon>
+				<href>http://maps.google.com/mapfiles/kml/pushpin/ylw-pushpin.png</href>
+			</Icon>
+			<hotSpot x="20" y="2" xunits="pixels" yunits="pixels"/>
+		</IconStyle>
+		<PolyStyle>
+			<color>ff00ffff</color>
+		</PolyStyle>
+	</Style>
+	<Style id="s_ylw-pushpin_hl">
+		<IconStyle>
+			<scale>1.3</scale>
+			<Icon>
+				<href>http://maps.google.com/mapfiles/kml/pushpin/ylw-pushpin.png</href>
+			</Icon>
+			<hotSpot x="20" y="2" xunits="pixels" yunits="pixels"/>
+		</IconStyle>
+		<PolyStyle>
+			<color>ff00ffff</color>
+		</PolyStyle>
+	</Style>
+	<Style id="s_ylw-pushpin_hl1">
+		<IconStyle>
+			<scale>1.3</scale>
+			<Icon>
+				<href>http://maps.google.com/mapfiles/kml/pushpin/ylw-pushpin.png</href>
+			</Icon>
+			<hotSpot x="20" y="2" xunits="pixels" yunits="pixels"/>
+		</IconStyle>
+	</Style>
+	<Style id="s_ylw-pushpin_hl0">
+		<IconStyle>
+			<scale>1.3</scale>
+			<Icon>
+				<href>http://maps.google.com/mapfiles/kml/pushpin/ylw-pushpin.png</href>
+			</Icon>
+			<hotSpot x="20" y="2" xunits="pixels" yunits="pixels"/>
+		</IconStyle>
+	</Style>
+	<Style id="sh_ylw-pushpin">
+		<IconStyle>
+			<scale>1.3</scale>
+			<Icon>
+				<href>http://maps.google.com/mapfiles/kml/pushpin/ylw-pushpin.png</href>
+			</Icon>
+			<hotSpot x="20" y="2" xunits="pixels" yunits="pixels"/>
+		</IconStyle>
+		<PolyStyle>
+			<color>ff7fff00</color>
+		</PolyStyle>
+	</Style>
+	<Style id="sn_ylw-pushpin">
+		<IconStyle>
+			<scale>1.1</scale>
+			<Icon>
+				<href>http://maps.google.com/mapfiles/kml/pushpin/ylw-pushpin.png</href>
+			</Icon>
+			<hotSpot x="20" y="2" xunits="pixels" yunits="pixels"/>
+		</IconStyle>
+		<PolyStyle>
+			<color>ff7fff00</color>
+		</PolyStyle>
+	</Style>
+	<Folder>
+		<name>Meus lugares</name>
+		<open>1</open>
+		<LookAt>
+			<longitude>-53.61681436485758</longitude>
+			<latitude>-23.7335586396167</latitude>
+			<altitude>0</altitude>
+			<heading>-0.7047820692059092</heading>
+			<tilt>29.66871619155617</tilt>
+			<range>3971.4771059924</range>
+			<gx:altitudeMode>relativeToSeaFloor</gx:altitudeMode>
+		</LookAt>
+		<Style>
+			<ListStyle>
+				<listItemType>check</listItemType>
+				<ItemIcon>
+					<state>open</state>
+					<href>:/mysavedplaces_open.png</href>
+				</ItemIcon>
+				<ItemIcon>
+					<state>closed</state>
+					<href>:/mysavedplaces_closed.png</href>
+				</ItemIcon>
+				<bgColor>00ffffff</bgColor>
+				<maxSnippetLines>2</maxSnippetLines>
+			</ListStyle>
+		</Style>
+		<Placemark>
+			<name>Nico</name>
+			<styleUrl>#m_ylw-pushpin0</styleUrl>
+			<Polygon>
+				<tessellate>1</tessellate>
+				<outerBoundaryIs>
+					<LinearRing>
+						<coordinates>
+							-53.61646015450288,-23.74127025143544,0 -53.61582890734391,-23.74058788481666,0 -53.61921570490039,-23.73826465039686,0 -53.61985493169609,-23.73899357299524,0 -53.61646015450288,-23.74127025143544,0 
+						</coordinates>
+					</LinearRing>
+				</outerBoundaryIs>
+			</Polygon>
+		</Placemark>
+		<Placemark>
+			<name>Cafezinho esquina</name>
+			<styleUrl>#m_ylw-pushpin0</styleUrl>
+			<Polygon>
+				<tessellate>1</tessellate>
+				<outerBoundaryIs>
+					<LinearRing>
+						<coordinates>
+							-53.62096290581188,-23.73675414654331,0 -53.61916933061833,-23.73814805261954,0 -53.61857038291006,-23.73743346620203,0 -53.62041462385945,-23.73605115963491,0 -53.62096290581188,-23.73675414654331,0 
+						</coordinates>
+					</LinearRing>
+				</outerBoundaryIs>
+			</Polygon>
+		</Placemark>
+		<Placemark>
+			<name>Seu Henrique</name>
+			<styleUrl>#m_ylw-pushpin0</styleUrl>
+			<Polygon>
+				<tessellate>1</tessellate>
+				<outerBoundaryIs>
+					<LinearRing>
+						<coordinates>
+							-53.61982414578585,-23.73534554910318,0 -53.61795339689093,-23.73672091444501,0 -53.61675623450033,-23.73530173746432,0 -53.61612114073803,-23.73459544387116,0 -53.61798399749095,-23.73318791223955,0 -53.61982414578585,-23.73534554910318,0 
+						</coordinates>
+					</LinearRing>
+				</outerBoundaryIs>
+			</Polygon>
+		</Placemark>
+		<Placemark>
+			<name>0.90</name>
+			<styleUrl>#m_ylw-pushpin0</styleUrl>
+			<Polygon>
+				<tessellate>1</tessellate>
+				<outerBoundaryIs>
+					<LinearRing>
+						<coordinates>
+							-53.61710670415696,-23.73572897591759,0 -53.61493996712749,-23.73715184893526,0 -53.6145066029708,-23.73657711603283,0 -53.61658249699475,-23.73509895616377,0 -53.61710670415696,-23.73572897591759,0 
+						</coordinates>
+					</LinearRing>
+				</outerBoundaryIs>
+			</Polygon>
+		</Placemark>
+		<Placemark>
+			<name>Seu Sebastião</name>
+			<styleUrl>#m_ylw-pushpin00</styleUrl>
+			<Polygon>
+				<tessellate>1</tessellate>
+				<outerBoundaryIs>
+					<LinearRing>
+						<coordinates>
+							-53.61852263435348,-23.73373748430278,0 -53.61764360138764,-23.73271036803483,0 -53.62045617795399,-23.73065563718088,0 -53.62141794113096,-23.73171668055328,0 -53.61852263435348,-23.73373748430278,0 
+						</coordinates>
+					</LinearRing>
+				</outerBoundaryIs>
+			</Polygon>
+		</Placemark>
+		<Placemark>
+			<name>Entrada Zi</name>
+			<styleUrl>#m_ylw-pushpin00</styleUrl>
+			<Polygon>
+				<tessellate>1</tessellate>
+				<outerBoundaryIs>
+					<LinearRing>
+						<coordinates>
+							-53.61862843853235,-23.73381466164521,0 -53.62230464062702,-23.73108776173825,0 -53.62283825956289,-23.7317611221015,0 -53.62248675269532,-23.73209563954169,0 -53.62287804163485,-23.73254838968266,0 -53.61985345398945,-23.73527105986486,0 -53.61862843853235,-23.73381466164521,0 
+						</coordinates>
+					</LinearRing>
+				</outerBoundaryIs>
+			</Polygon>
+		</Placemark>
+		<Placemark>
+			<name>Piu</name>
+			<styleUrl>#msn_ylw-pushpin0</styleUrl>
+			<Polygon>
+				<tessellate>1</tessellate>
+				<outerBoundaryIs>
+					<LinearRing>
+						<coordinates>
+							-53.62204690996905,-23.73780833659648,0 -53.62480899734906,-23.73578693426404,0 -53.62521809142323,-23.73625028172363,0 -53.62245665189953,-23.73827375505933,0 -53.62204690996905,-23.73780833659648,0 
+						</coordinates>
+					</LinearRing>
+				</outerBoundaryIs>
+			</Polygon>
+		</Placemark>
+		<Placemark>
+			<name>Entrada de baxo</name>
+			<styleUrl>#msn_ylw-pushpin0</styleUrl>
+			<Polygon>
+				<tessellate>1</tessellate>
+				<outerBoundaryIs>
+					<LinearRing>
+						<coordinates>
+							-53.62205748062295,-23.73775628182369,0 -53.61992973447781,-23.7353553814887,0 -53.62115738390215,-23.73425481397773,0 -53.62225115285206,-23.73468614478024,0 -53.62426559518441,-23.73616531874256,0 -53.62205748062295,-23.73775628182369,0 
+						</coordinates>
+					</LinearRing>
+				</outerBoundaryIs>
+			</Polygon>
+		</Placemark>
+		<Placemark>
+			<name>Omero</name>
+			<styleUrl>#m_ylw-pushpin00</styleUrl>
+			<Polygon>
+				<tessellate>1</tessellate>
+				<outerBoundaryIs>
+					<LinearRing>
+						<coordinates>
+							-53.62844484743428,-23.73712356204063,0 -53.6269714940853,-23.73823467041765,0 -53.62395596084512,-23.73474184748083,0 -53.6256954941116,-23.73392696318659,0 -53.62844484743428,-23.73712356204063,0 
+						</coordinates>
+					</LinearRing>
+				</outerBoundaryIs>
+			</Polygon>
+		</Placemark>
+		<Placemark>
+			<name>Adelmo</name>
+			<styleUrl>#m_ylw-pushpin00</styleUrl>
+			<Polygon>
+				<tessellate>1</tessellate>
+				<outerBoundaryIs>
+					<LinearRing>
+						<coordinates>
+							-53.62845216945696,-23.73711815838022,0 -53.625688984074,-23.73389589515984,0 -53.62659120237391,-23.73356072866229,0 -53.62921228959653,-23.73658976779681,0 -53.62845216945696,-23.73711815838022,0 
+						</coordinates>
+					</LinearRing>
+				</outerBoundaryIs>
+			</Polygon>
+		</Placemark>
+		<Placemark>
+			<name>Casa do Lila</name>
+			<styleUrl>#m_ylw-pushpin0</styleUrl>
+			<Polygon>
+				<tessellate>1</tessellate>
+				<outerBoundaryIs>
+					<LinearRing>
+						<coordinates>
+							-53.62217715119366,-23.72983997770841,0 -53.62178608267705,-23.72982644499593,0 -53.62168847824136,-23.73137760278642,0 -53.62142213393168,-23.73170619156331,0 -53.61971536461853,-23.72973505967516,0 -53.62085340622932,-23.72840312427931,0 -53.62217715119366,-23.72983997770841,0 
+						</coordinates>
+					</LinearRing>
+				</outerBoundaryIs>
+			</Polygon>
+		</Placemark>
+		<Placemark>
+			<name>Compost</name>
+			<styleUrl>#m_ylw-pushpin00</styleUrl>
+			<Polygon>
+				<tessellate>1</tessellate>
+				<outerBoundaryIs>
+					<LinearRing>
+						<coordinates>
+							-53.62377732548262,-23.72973348982721,0 -53.62349034530471,-23.73010835086843,0 -53.62306514189134,-23.73005301059079,0 -53.62288261531555,-23.72949662405794,0 -53.62279168783711,-23.72941993729467,0 -53.62262696290249,-23.72946224279961,0 -53.62257978957075,-23.72964918845404,0 -53.62226260344926,-23.72987420619407,0 -53.62091330206979,-23.72837444537369,0 -53.62170197688485,-23.72729334515981,0 -53.62377732548262,-23.72973348982721,0 
+						</coordinates>
+					</LinearRing>
+				</outerBoundaryIs>
+			</Polygon>
+		</Placemark>
+		<Placemark>
+			<name>Aveia caixa dágua</name>
+			<styleUrl>#m_ylw-pushpin00</styleUrl>
+			<Polygon>
+				<tessellate>1</tessellate>
+				<outerBoundaryIs>
+					<LinearRing>
+						<coordinates>
+							-53.62178021550628,-23.7272481342731,0 -53.62380205479764,-23.7249553866436,0 -53.6252046326393,-23.72662538248738,0 -53.62646419044754,-23.72812150380399,0 -53.62391301565196,-23.72974829010595,0 -53.62178021550628,-23.7272481342731,0 
+						</coordinates>
+					</LinearRing>
+				</outerBoundaryIs>
+			</Polygon>
+		</Placemark>
+		<Placemark>
+			<name>Fazendinha Walquiria</name>
+			<styleUrl>#m_ylw-pushpin00</styleUrl>
+			<Polygon>
+				<tessellate>1</tessellate>
+				<outerBoundaryIs>
+					<LinearRing>
+						<coordinates>
+							-53.6239915982354,-23.72417628185312,0 -53.621842683058,-23.72692902185037,0 -53.62050351867378,-23.72533962273459,0 -53.6220621848633,-23.72358938165549,0 -53.6239915982354,-23.72417628185312,0 
+						</coordinates>
+					</LinearRing>
+				</outerBoundaryIs>
+			</Polygon>
+		</Placemark>
+		<Placemark>
+			<name>Walquiria mangeira</name>
+			<styleUrl>#m_ylw-pushpin0</styleUrl>
+			<Polygon>
+				<tessellate>1</tessellate>
+				<outerBoundaryIs>
+					<LinearRing>
+						<coordinates>
+							-53.6220235059378,-23.72360107083984,0 -53.62044093362254,-23.72533647903612,0 -53.61968369505055,-23.72458126763712,0 -53.61979776873211,-23.72440989857806,0 -53.61960898740359,-23.7242312673272,0 -53.61937288701705,-23.72444360241092,0 -53.61796981768851,-23.72327449071255,0 -53.62002953574532,-23.7229914086166,0 -53.6220235059378,-23.72360107083984,0 
+						</coordinates>
+					</LinearRing>
+				</outerBoundaryIs>
+			</Polygon>
+		</Placemark>
+		<Placemark>
+			<name>Fazendinha</name>
+			<styleUrl>#m_ylw-pushpin00</styleUrl>
+			<Polygon>
+				<tessellate>1</tessellate>
+				<outerBoundaryIs>
+					<LinearRing>
+						<coordinates>
+							-53.61968199788298,-23.72966472128569,0 -53.61733139639092,-23.72700779695273,0 -53.61929854709164,-23.72447365917873,0 -53.62182636612894,-23.72695092576186,0 -53.61968199788298,-23.72966472128569,0 
+						</coordinates>
+					</LinearRing>
+				</outerBoundaryIs>
+			</Polygon>
+		</Placemark>
+		<Placemark>
+			<name>Walquiria Siriaco</name>
+			<styleUrl>#m_ylw-pushpin0</styleUrl>
+			<Polygon>
+				<tessellate>1</tessellate>
+				<outerBoundaryIs>
+					<LinearRing>
+						<coordinates>
+							-53.61731681211305,-23.7269216805742,0 -53.61541843936433,-23.72466579097318,0 -53.61787834936732,-23.72326749691446,0 -53.6192222656918,-23.72449928664909,0 -53.61731681211305,-23.7269216805742,0 
+						</coordinates>
+					</LinearRing>
+				</outerBoundaryIs>
+			</Polygon>
+		</Placemark>
+		<Placemark>
+			<name>Renato</name>
+			<styleUrl>#m_ylw-pushpin0</styleUrl>
+			<Polygon>
+				<tessellate>1</tessellate>
+				<outerBoundaryIs>
+					<LinearRing>
+						<coordinates>
+							-53.61843206321932,-23.72304584633365,0 -53.6179444092809,-23.72312339871129,0 -53.61393719498075,-23.71931652428963,0 -53.61568316264899,-23.71924058742502,0 -53.61843206321932,-23.72304584633365,0 
+						</coordinates>
+					</LinearRing>
+				</outerBoundaryIs>
+			</Polygon>
+		</Placemark>
+		<Placemark>
+			<name>Dirceu</name>
+			<styleUrl>#m_ylw-pushpin0</styleUrl>
+			<Polygon>
+				<tessellate>1</tessellate>
+				<outerBoundaryIs>
+					<LinearRing>
+						<coordinates>
+							-53.61462299977015,-23.71918260745176,0 -53.61305583655218,-23.71733976583177,0 -53.61109888540174,-23.71480813775683,0 -53.61436536964787,-23.71468024348244,0 -53.61598433234651,-23.71910727905252,0 -53.61462299977015,-23.71918260745176,0 
+						</coordinates>
+					</LinearRing>
+				</outerBoundaryIs>
+			</Polygon>
+		</Placemark>
+		<Placemark>
+			<name>Estel</name>
+			<styleUrl>#m_ylw-pushpin0</styleUrl>
+			<Polygon>
+				<tessellate>1</tessellate>
+				<outerBoundaryIs>
+					<LinearRing>
+						<coordinates>
+							-53.6236300842837,-23.71898767899027,0 -53.62264688306642,-23.71900697155916,0 -53.62329751406528,-23.71360785304157,0 -53.62453949892987,-23.71368635797189,0 -53.6236300842837,-23.71898767899027,0 
+						</coordinates>
+					</LinearRing>
+				</outerBoundaryIs>
+			</Polygon>
+		</Placemark>
+		<Placemark>
+			<name>Noel</name>
+			<styleUrl>#m_ylw-pushpin0</styleUrl>
+			<Polygon>
+				<tessellate>1</tessellate>
+				<outerBoundaryIs>
+					<LinearRing>
+						<coordinates>
+							-53.6226481239257,-23.72359713779845,0 -53.62140633622945,-23.72328246899243,0 -53.62107385539852,-23.71907147303616,0 -53.62363315232601,-23.71908930451278,0 -53.6226481239257,-23.72359713779845,0 
+						</coordinates>
+					</LinearRing>
+				</outerBoundaryIs>
+			</Polygon>
+		</Placemark>
+		<Placemark>
+			<name>Sede</name>
+			<styleUrl>#m_ylw-pushpin0</styleUrl>
+			<Polygon>
+				<tessellate>1</tessellate>
+				<outerBoundaryIs>
+					<LinearRing>
+						<coordinates>
+							-53.62645642124537,-23.72813226570806,0 -53.62780312361215,-23.72979899627853,0 -53.62696630903377,-23.73023005502879,0 -53.62673227738141,-23.73000228571829,0 -53.62641184351169,-23.73033520041209,0 -53.62616495868998,-23.72984609940749,0 -53.62583374869547,-23.72997708261583,0 -53.62566509649488,-23.73003843843263,0 -53.62565326194184,-23.73014339805069,0 -53.62556426186335,-23.73024973395099,0 -53.62544453638723,-23.73045354249853,0 -53.62520084089398,-23.73066711693752,0 -53.62486579916268,-23.73033512661315,0 -53.62468503512333,-23.73059763166314,0 -53.62395110740237,-23.72975793317569,0 -53.62645642124537,-23.72813226570806,0 
+						</coordinates>
+					</LinearRing>
+				</outerBoundaryIs>
+			</Polygon>
+		</Placemark>
+		<Placemark>
+			<name>Fundo ordenha antiga</name>
+			<styleUrl>#m_ylw-pushpin0</styleUrl>
+			<Polygon>
+				<tessellate>1</tessellate>
+				<outerBoundaryIs>
+					<LinearRing>
+						<coordinates>
+							-53.62770617290431,-23.73016934878979,0 -53.62797633105986,-23.73050616261812,0 -53.6272923562747,-23.7307812589743,0 -53.62653365564809,-23.73105605663589,0 -53.62625406121141,-23.73097365993651,0 -53.62643108875777,-23.73082381743783,0 -53.62661901878295,-23.73082658867959,0 -53.62729735545999,-23.73045302742715,0 -53.62770617290431,-23.73016934878979,0 
+						</coordinates>
+					</LinearRing>
+				</outerBoundaryIs>
+			</Polygon>
+		</Placemark>
+		<Placemark>
+			<name>Frente casa</name>
+			<styleUrl>#m_ylw-pushpin0</styleUrl>
+			<Polygon>
+				<tessellate>1</tessellate>
+				<outerBoundaryIs>
+					<LinearRing>
+						<coordinates>
+							-53.62515628683143,-23.73173827648396,0 -53.62396684281011,-23.73255557987151,0 -53.62271524948866,-23.73323948188201,0 -53.62281081166104,-23.73351651041131,0 -53.62161309189076,-23.73412275363082,0 -53.62137547502208,-23.73432344537383,0 -53.62118968568045,-23.73422760841613,0 -53.62249770033662,-23.73303234101389,0 -53.62320371894175,-23.73254336668279,0 -53.62419974100138,-23.73159271475608,0 -53.62573797406357,-23.73051656621659,0 -53.62600092833672,-23.73051861471663,0 -53.62632911717015,-23.73089759489032,0 -53.62515628683143,-23.73173827648396,0 
+						</coordinates>
+					</LinearRing>
+				</outerBoundaryIs>
+			</Polygon>
+		</Placemark>
+		<Placemark>
+			<name>Pasto reserva</name>
+			<styleUrl>#m_ylw-pushpin0</styleUrl>
+			<Polygon>
+				<tessellate>1</tessellate>
+				<outerBoundaryIs>
+					<LinearRing>
+						<coordinates>
+							-53.62192608743658,-23.73446115891707,0 -53.62271856474786,-23.73430756248202,0 -53.62335513339855,-23.73408374957179,0 -53.62477623657354,-23.73574607908134,0 -53.6242718767953,-23.73613772706496,0 -53.62226042020707,-23.73467374459626,0 -53.62140072370281,-23.73433876643404,0 -53.62160205539532,-23.73418717108717,0 -53.62192608743658,-23.73446115891707,0 
+						</coordinates>
+					</LinearRing>
+				</outerBoundaryIs>
+			</Polygon>
+		</Placemark>
+		<Placemark>
+			<name>Pasto dos reservatorios</name>
+			<styleUrl>#m_ylw-pushpin0</styleUrl>
+			<Polygon>
+				<tessellate>1</tessellate>
+				<outerBoundaryIs>
+					<LinearRing>
+						<coordinates>
+							-53.62359952123008,-23.73060588904323,0 -53.62351148046724,-23.73103170490835,0 -53.62381021405144,-23.73114617026964,0 -53.62411533020629,-23.7305925482578,0 -53.62412619662463,-23.73019602942495,0 -53.62378523454282,-23.73019919565545,0 -53.62364106841385,-23.73007930977509,0 -53.62385081762955,-23.72979928466152,0 -53.62418652642338,-23.73019910546406,0 -53.62459737570548,-23.73069191166802,0 -53.62424117888789,-23.73104898415047,0 -53.62446695804032,-23.73132384604513,0 -53.62402546166987,-23.73173849827983,0 -53.62388654399372,-23.73181980335243,0 -53.62354856431796,-23.73166519454774,0 -53.62332941104524,-23.73188387097755,0 -53.62312602843325,-23.73193272392739,0 -53.62271960757597,-23.73159266079113,0 -53.62286168000117,-23.73133445781183,0 -53.62303647040006,-23.73096558341531,0 -53.62279060243596,-23.73080136492803,0 -53.6230323539635,-23.7306122677121,0 -53.62325599550157,-23.73061604952102,0 -53.62359952123008,-23.73060588904323,0 
+						</coordinates>
+					</LinearRing>
+				</outerBoundaryIs>
+			</Polygon>
+		</Placemark>
+		<Placemark>
+			<name>Novo</name>
+			<styleUrl>#m_ylw-pushpin</styleUrl>
+			<Polygon>
+				<tessellate>1</tessellate>
+				<outerBoundaryIs>
+					<LinearRing>
+						<coordinates>
+							-53.61778111165764,-23.71917250246722,0 -53.6190921465246,-23.72300579511342,0 -53.61848918437813,-23.72307193861788,0 -53.61575008648535,-23.71925238213705,0 -53.61778111165764,-23.71917250246722,0 
+						</coordinates>
+					</LinearRing>
+				</outerBoundaryIs>
+			</Polygon>
+		</Placemark>
+	</Folder>
+</Document>
+</kml>
